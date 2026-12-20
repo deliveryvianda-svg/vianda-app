@@ -12,12 +12,12 @@
     header h1 { margin:0; font-size:1.15rem; }
     .tabs button { border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; background:rgba(255,255,255,.18); color:#fff; }
     .tabs button.active { background:#fff; color:var(--brand); }
-    main { max-width:1020px; margin:18px auto; padding:0 14px 40px; }
+    main { max-width:980px; margin:18px auto; padding:0 14px 40px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
     .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
     label { display:block; font-size:.82rem; color:var(--muted); margin-bottom:4px; font-weight:600; }
     input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; background:#fff; }
-    textarea { min-height:74px; }
+    textarea { min-height:78px; }
     .btn { border:0; border-radius:8px; padding:10px 14px; font-weight:700; cursor:pointer; background:var(--brand); color:#fff; }
     .btn.sec { background:#ece7e0; color:var(--ink); }
     .btn.ok { background:var(--ok); color:#fff; }
@@ -61,10 +61,9 @@
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
       <div>
         <h2 id="plato-titulo" style="margin:0;">Menú del día</h2>
-        <div id="plato-desc" style="color:var(--ink);margin-top:4px;font-size:.95rem;"></div>
-        <div id="plato-precios" style="color:var(--muted);margin-top:4px;font-size:.88rem;"></div>
+        <div id="plato-precios" style="color:var(--muted);margin-top:4px;"></div>
       </div>
-      <div style="width:190px;">
+      <div style="width:180px;">
         <label>Buscar orden (#VD-...)</label>
         <div style="display:flex;gap:6px;">
           <input id="buscar-codigo" placeholder="VD-001" />
@@ -88,7 +87,7 @@
       <div class="totales" id="resumen-totales"></div>
 
       <div class="row">
-        <div><label>Referencia de pago (opcional al pedir)</label><input id="cli-ref" placeholder="Ej. 004912" /></div>
+        <div><label>Referencia de pago (opcional al pedir, puedes enviarla luego)</label><input id="cli-ref" placeholder="Ej. 004912" /></div>
       </div>
       <br>
       <button type="button" class="btn" onclick="enviarPedido()">Confirmar pedido y ver datos bancarios</button>
@@ -102,10 +101,10 @@
     <div id="admin-lock" class="card no-print">
       <h3>Acceso Admin</h3>
       <div class="row" style="max-width:340px;">
-        <div><label>PIN de caja</label><input id="admin-pin" type="password" placeholder="PIN" /></div>
+        <div><label>PIN de caja</label><input id="admin-pin" type="password" placeholder="Ej. 1234" /></div>
         <div style="align-self:end;"><button class="btn" onclick="entrarAdmin()">Entrar</button></div>
       </div>
-      <small style="color:var(--muted);">PIN por defecto del MVP: <code>vianda2026</code></small>
+      <small style="color:var(--muted);">PIN por defecto del MVP: <code>vianda2026</code> (cámbialo luego en el código).</small>
     </div>
 
     <div id="admin-panel" style="display:none;">
@@ -125,34 +124,15 @@
           </div>
         </div>
         <div style="margin-top:10px;">
-          <label>Descripción del plato (ingredientes, contornos, notas)</label>
-          <textarea id="cfg-desc" style="min-height:56px;"></textarea>
-        </div>
-        <div style="margin-top:10px;">
           <label>Coordenadas bancarias (Pago Móvil / Transferencia / Zelle)</label>
           <textarea id="cfg-banco"></textarea>
         </div>
-        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <button class="btn ok" onclick="guardarConfig()">Guardar configuración</button>
-          <small id="cfg-bcv-fecha" style="color:var(--muted);"></small>
-        </div>
-      </div>
-
-      <div class="card no-print">
-        <h3>Programación semanal (Lunes–Domingo)</h3>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr><th>Día</th><th>Plato</th><th>Descripción</th><th>Precio ($)</th><th>Acciones</th></tr>
-            </thead>
-            <tbody id="tabla-semana"></tbody>
-          </table>
-        </div>
+        <br>
+        <button class="btn ok" onclick="guardarConfig()">Guardar configuración</button>
       </div>
 
       <div class="card no-print">
         <h3>Zonas de delivery y Pickup ($0)</h3>
-        <small style="color:var(--muted);display:block;margin-bottom:8px;">Las zonas no se eliminan para proteger el historial de pedidos; usa Activar/Desactivar.</small>
         <div class="row" style="margin-bottom:10px;">
           <div><label>Nombre zona</label><input id="zona-nombre" placeholder="Ej. El Rosal" /></div>
           <div><label>Tarifa ($)</label><input id="zona-precio" type="number" step="0.01" value="0" /></div>
@@ -199,11 +179,10 @@
 const SUPABASE_URL = "https://voesdondvglzkwnnumyc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ZMvl_DBLrDyMk-hRj3A9vg_5ThDBRaE";
 const ADMIN_PIN = "vianda2026";
-const DIAS = { 1:"Lunes", 2:"Martes", 3:"Miércoles", 4:"Jueves", 5:"Viernes", 6:"Sábado", 7:"Domingo" };
 
 let config = null;
 let zonas = [];
-let semana = [];
+let adminAutorizado = false;
 
 const headers = {
   "apikey": SUPABASE_KEY,
@@ -230,8 +209,12 @@ function estadoHorario() {
   const hhmm = `${String(ahora.getHours()).padStart(2,"0")}:${String(ahora.getMinutes()).padStart(2,"0")}`;
   const corte = config.hora_corte || "11:30";
   const cierre = config.hora_cierre || "18:00";
-  if (!config.activo || hhmm > cierre) return { abierto: false, texto: `Cerrado (cierre ${cierre})` };
-  if (hhmm > corte) return { abierto: true, texto: `Corte ${corte} pasado — Pre-orden (cierra ${cierre})` };
+  if (!config.activo || hhmm > cierre) {
+    return { abierto: false, texto: `Cerrado (cierre ${cierre})` };
+  }
+  if (hhmm > corte) {
+    return { abierto: true, texto: `Corte ${corte} pasado — Pre-orden / sujeto a cupo (cierra ${cierre})` };
+  }
   return { abierto: true, texto: `Abierto hasta las ${corte} (cierre ${cierre})` };
 }
 
@@ -242,9 +225,7 @@ async function api(path, method="GET", body=null) {
     body: body ? JSON.stringify(body) : null
   });
   if (!res.ok) throw new Error(await res.text());
-  if (res.status === 204) return null;
-  const txt = await res.text();
-  return txt ? JSON.parse(txt) : null;
+  return res.json();
 }
 
 async function init() {
@@ -255,12 +236,13 @@ async function init() {
 
     document.getElementById("status-horario").textContent = estadoHorario().texto;
     document.getElementById("plato-titulo").textContent = `${config.plato_del_dia} — $${Number(config.precio_plato).toFixed(2)}`;
-    document.getElementById("plato-desc").textContent = config.descripcion_plato || "";
     document.getElementById("plato-precios").textContent = config.tasa_bcv
-      ? `Tasa BCV: Bs. ${Number(config.tasa_bcv).toFixed(4)} por $`
+      ? `Tasa BCV referencial: Bs. ${Number(config.tasa_bcv).toFixed(4)} por $`
       : "Configura la tasa BCV en Admin para mostrar Bs.";
 
-    if (document.getElementById("lista-entregas").children.length === 0) agregarEntrega();
+    if (document.getElementById("lista-entregas").children.length === 0) {
+      agregarEntrega();
+    }
     calcularTotales();
   } catch (e) {
     alerta("Error conectando con Supabase: " + e.message, "err");
@@ -333,9 +315,13 @@ async function enviarPedido() {
   const tel = document.getElementById("cli-tel").value.trim();
   const ref = document.getElementById("cli-ref").value.trim();
   const { entregas, cantTotal, subComida, totDelivery, total } = calcularTotales();
-  if (!nombre || !tel || entregas.length === 0) return alerta("Completa nombre, teléfono y al menos una entrega.", "err");
+
+  if (!nombre || !tel || entregas.length === 0) {
+    return alerta("Completa nombre, teléfono y al menos una entrega.", "err");
+  }
 
   const codigo = "VD-" + String(Math.floor(100 + Math.random() * 900)) + "-" + Date.now().toString().slice(-3);
+
   try {
     const [pedido] = await api("pedidos", "POST", {
       codigo,
@@ -350,6 +336,7 @@ async function enviarPedido() {
       referencia_pago: ref || null,
       estado: "PENDIENTE_PAGO"
     });
+
     await api("entregas", "POST", entregas.map(e => ({ ...e, pedido_id: pedido.id })));
 
     document.getElementById("form-pedido").style.display = "none";
@@ -359,7 +346,7 @@ async function enviarPedido() {
       <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
       <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
       <p><strong>Coordenadas bancarias:</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
-      <p>Estado: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span></p>
+      <p>Estado actual: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span>. Cuando el banco confirme, pasará a <strong>EN PROCESO</strong>.</p>
       <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
     `;
   } catch (e) {
@@ -372,13 +359,18 @@ async function buscarOrden() {
   if (!cod) return;
   const rows = await api(`pedidos?codigo=eq.${encodeURIComponent(cod)}`);
   const box = document.getElementById("orden-consultada");
-  if (!rows.length) return box.innerHTML = `<div class="msg err">No se encontró ${cod}</div>`;
+  if (!rows.length) {
+    box.innerHTML = `<div class="msg err">No se encontró ${cod}</div>`;
+    return;
+  }
   const p = rows[0];
-  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${p.estado === "EN_PROCESO" ? "Tu orden está en proceso." : p.estado}</span></div>`;
+  const msgEstado = p.estado === "EN_PROCESO" ? "Tu orden está en proceso." : p.estado;
+  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${msgEstado}</span></div>`;
 }
 
 function entrarAdmin() {
   if (document.getElementById("admin-pin").value === ADMIN_PIN) {
+    adminAutorizado = true;
     document.getElementById("admin-lock").style.display = "none";
     document.getElementById("admin-panel").style.display = "block";
     cargarAdmin();
@@ -389,83 +381,35 @@ function entrarAdmin() {
 
 async function cargarAdmin() {
   await init();
-  semana = await api("menu_semanal?order=dia_semana.asc");
-
   document.getElementById("cfg-plato").value = config.plato_del_dia;
   document.getElementById("cfg-precio").value = config.precio_plato;
   document.getElementById("cfg-bcv").value = config.tasa_bcv || 0;
   document.getElementById("cfg-corte").value = config.hora_corte || "11:30";
   document.getElementById("cfg-cierre").value = config.hora_cierre || "18:00";
   document.getElementById("cfg-activo").value = String(config.activo);
-  document.getElementById("cfg-desc").value = config.descripcion_plato || "";
   document.getElementById("cfg-banco").value = config.datos_bancarios || "";
-  document.getElementById("cfg-bcv-fecha").textContent = config.tasa_bcv_actualizada_at
-    ? "Última tasa: " + new Date(config.tasa_bcv_actualizada_at).toLocaleString()
-    : "";
-
-  document.getElementById("tabla-semana").innerHTML = semana.map(d => `
-    <tr>
-      <td><strong>${DIAS[d.dia_semana] || d.dia_semana}</strong></td>
-      <td><input id="sem-plato-${d.dia_semana}" value="${(d.plato || "").replace(/"/g,'&quot;')}" /></td>
-      <td><input id="sem-desc-${d.dia_semana}" value="${(d.descripcion || "").replace(/"/g,'&quot;')}" placeholder="Ingredientes, contorno..." /></td>
-      <td style="width:95px;"><input id="sem-precio-${d.dia_semana}" type="number" step="0.01" value="${Number(d.precio || 0)}" /></td>
-      <td style="white-space:nowrap;">
-        <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="guardarDia(${d.dia_semana})">Guardar</button>
-        <button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="cargarDiaAHoy(${d.dia_semana})">Usar hoy</button>
-      </td>
-    </tr>
-  `).join("");
 
   document.getElementById("tabla-zonas").innerHTML = zonas.map(z => `
     <tr>
       <td>${z.nombre}</td>
       <td>$${Number(z.precio_delivery).toFixed(2)}</td>
       <td>${z.activa ? "Sí" : "No"}</td>
-      <td>
-        <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="toggleZona(${z.id}, ${!z.activa})">${z.activa ? "Desactivar" : "Activar"}</button>
-      </td>
+      <td><button class="btn sec" onclick="toggleZona(${z.id}, ${!z.activa})">${z.activa ? "Desactivar" : "Activar"}</button></td>
     </tr>
   `).join("");
 
   await cargarPedidos();
 }
 
-async function guardarDia(dia) {
-  await api(`menu_semanal?dia_semana=eq.${dia}`, "PATCH", {
-    plato: document.getElementById(`sem-plato-${dia}`).value.trim(),
-    descripcion: document.getElementById(`sem-desc-${dia}`).value.trim(),
-    precio: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
-    updated_at: new Date().toISOString()
-  });
-  alerta(`Menú del ${DIAS[dia]} guardado`);
-}
-
-async function cargarDiaAHoy(dia) {
-  await guardarDia(dia);
-  await api("config_diaria?id=eq.1", "PATCH", {
-    plato_del_dia: document.getElementById(`sem-plato-${dia}`).value.trim(),
-    descripcion_plato: document.getElementById(`sem-desc-${dia}`).value.trim(),
-    precio_plato: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
-    updated_at: new Date().toISOString()
-  });
-  alerta(`Cargado ${DIAS[dia]} como menú de hoy`);
-  await cargarAdmin();
-}
-
 async function guardarConfig() {
-  const nuevaTasa = Number(document.getElementById("cfg-bcv").value || 0);
-  const cambioTasa = nuevaTasa !== Number(config?.tasa_bcv || 0);
   await api("config_diaria?id=eq.1", "PATCH", {
     plato_del_dia: document.getElementById("cfg-plato").value.trim(),
-    descripcion_plato: document.getElementById("cfg-desc").value.trim(),
     precio_plato: Number(document.getElementById("cfg-precio").value || 0),
-    tasa_bcv: nuevaTasa,
-    tasa_bcv_actualizada_at: cambioTasa ? new Date().toISOString() : config.tasa_bcv_actualizada_at,
+    tasa_bcv: Number(document.getElementById("cfg-bcv").value || 0),
     hora_corte: document.getElementById("cfg-corte").value.trim(),
     hora_cierre: document.getElementById("cfg-cierre").value.trim(),
     activo: document.getElementById("cfg-activo").value === "true",
-    datos_bancarios: document.getElementById("cfg-banco").value,
-    updated_at: new Date().toISOString()
+    datos_bancarios: document.getElementById("cfg-banco").value
   });
   alerta("Configuración guardada");
   await init();
@@ -514,7 +458,10 @@ async function cargarPedidos() {
     const subs = entregas.filter(e => e.pedido_id === p.id);
     return `
       <div class="comanda">
-        <div style="display:flex;justify-content:space-between;"><strong>${p.codigo}</strong><span>${p.estado}</span></div>
+        <div style="display:flex;justify-content:space-between;">
+          <strong>${p.codigo}</strong>
+          <span>${p.estado}</span>
+        </div>
         <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
         <div><strong>Plato:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref:</strong> ${p.referencia_pago || "-"}</div>
         <ul style="margin:6px 0 0 18px;">
