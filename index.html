@@ -8,15 +8,25 @@
   <style>
     :root { --bg:#f7f5f2; --card:#fff; --ink:#1f2421; --muted:#5f6963; --brand:#b8332a; --ok:#1e7e46; --warn:#b26a00; --line:#e3ddd5; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-    header { background:var(--brand); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
-    .brand-wrap { display:flex; align-items:center; gap:10px; }
-    .brand-logo { height:38px; width:auto; border-radius:6px; background:#fff; padding:3px; object-fit:contain; }
-    header h1 { margin:0; font-size:1.15rem; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); position:relative; }
+    /* Marca de agua sutil detrás de toda la página */
+    body::before {
+      content:"";
+      position:fixed;
+      inset:0;
+      background:url("./logo-vianda.png") center / 420px auto no-repeat;
+      opacity:0.06;
+      pointer-events:none;
+      z-index:0;
+    }
+    header { position:relative; z-index:2; background:var(--brand); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    .brand-wrap { display:flex; align-items:center; gap:12px; }
+    .brand-logo { height:62px; width:auto; border-radius:10px; padding:0; background:transparent; object-fit:contain; }
+    header h1 { margin:0; font-size:1.25rem; }
     .tabs button { border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; background:rgba(255,255,255,.18); color:#fff; }
     .tabs button.active { background:#fff; color:var(--brand); }
-    main { max-width:1040px; margin:18px auto; padding:0 14px 40px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+    main { position:relative; z-index:1; max-width:1040px; margin:18px auto; padding:0 14px 40px; }
+    .card { background:rgba(255,255,255,0.96); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
     .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
     .semana-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
     .dia-card { border:1px solid var(--line); border-radius:10px; padding:10px; background:#fcfbf9; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
@@ -47,8 +57,12 @@
     .msg.err { background:#fdecea; color:var(--brand); }
     details.archivo { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#faf8f5; }
     details.archivo summary { cursor:pointer; font-weight:700; color:var(--muted); }
+    @media (max-width:600px) {
+      .brand-logo { height:52px; }
+      body::before { background-size:260px auto; opacity:0.05; }
+    }
     @media print {
-      header, .no-print { display:none !important; }
+      header, .no-print, body::before { display:none !important; }
       body { background:#fff; }
       .card { border:0; padding:0; }
       .comanda { page-break-inside:avoid; }
