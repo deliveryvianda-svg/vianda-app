@@ -4,23 +4,31 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Vianda — Pedidos y Comandas</title>
+  <link rel="icon" href="./logo-vianda.png" />
   <style>
     :root { --bg:#f7f5f2; --card:#fff; --ink:#1f2421; --muted:#5f6963; --brand:#b8332a; --ok:#1e7e46; --warn:#b26a00; --line:#e3ddd5; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
     header { background:var(--brand); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    .brand-wrap { display:flex; align-items:center; gap:10px; }
+    .brand-logo { height:38px; width:auto; border-radius:6px; background:#fff; padding:3px; object-fit:contain; }
     header h1 { margin:0; font-size:1.15rem; }
     .tabs button { border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; background:rgba(255,255,255,.18); color:#fff; }
     .tabs button.active { background:#fff; color:var(--brand); }
-    main { max-width:980px; margin:18px auto; padding:0 14px 40px; }
+    main { max-width:1040px; margin:18px auto; padding:0 14px 40px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
     .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    .semana-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
+    .dia-card { border:1px solid var(--line); border-radius:10px; padding:10px; background:#fcfbf9; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
+    .dia-card.activo { border-color:var(--brand); box-shadow:0 0 0 1px var(--brand); }
+    .dia-card strong { display:block; color:var(--brand); }
     label { display:block; font-size:.82rem; color:var(--muted); margin-bottom:4px; font-weight:600; }
     input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; background:#fff; }
-    textarea { min-height:78px; }
+    textarea { min-height:74px; }
     .btn { border:0; border-radius:8px; padding:10px 14px; font-weight:700; cursor:pointer; background:var(--brand); color:#fff; }
     .btn.sec { background:#ece7e0; color:var(--ink); }
     .btn.ok { background:var(--ok); color:#fff; }
+    .btn.del { background:#fdecea; color:var(--brand); border:1px solid #f2c5c1; }
     .entrega-box { border:1px dashed var(--line); border-radius:10px; padding:10px; margin-bottom:10px; background:#fcfbf9; }
     .totales { background:#faf7f2; border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; }
     .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:.75rem; font-weight:700; }
@@ -28,11 +36,13 @@
     .EN_PROCESO { background:#d4edda; color:var(--ok); }
     .DESPACHADO { background:#e2e8f0; color:#334155; }
     table { width:100%; border-collapse:collapse; font-size:.9rem; }
-    th, td { border-bottom:1px solid var(--line); padding:8px; text-align:left; vertical-align:top; }
+    th, td { border-bottom:1px solid var(--line); padding:8px; text-align:left; vertical-align:middle; }
     .comanda { border:1px solid #000; border-radius:8px; padding:12px; margin-bottom:12px; background:#fff; }
     .msg { padding:10px 12px; border-radius:8px; margin-bottom:12px; font-weight:600; }
     .msg.ok { background:#e6f4ea; color:var(--ok); }
     .msg.err { background:#fdecea; color:var(--brand); }
+    details.archivo { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#faf8f5; }
+    details.archivo summary { cursor:pointer; font-weight:700; color:var(--muted); }
     @media print {
       header, .no-print { display:none !important; }
       body { background:#fff; }
@@ -43,9 +53,12 @@
 </head>
 <body>
 <header>
-  <div>
-    <h1>Vianda</h1>
-    <small id="status-horario">Cargando horario...</small>
+  <div class="brand-wrap">
+    <img src="./logo-vianda.png" alt="Logo Vianda" class="brand-logo" onerror="this.style.display='none'" />
+    <div>
+      <h1>Vianda</h1>
+      <small id="status-horario">Cargando horario...</small>
+    </div>
   </div>
   <div class="tabs no-print">
     <button id="tab-cliente" class="active" onclick="cambiarVista('cliente')">Pedir</button>
@@ -61,9 +74,10 @@
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
       <div>
         <h2 id="plato-titulo" style="margin:0;">Menú del día</h2>
-        <div id="plato-precios" style="color:var(--muted);margin-top:4px;"></div>
+        <div id="plato-desc" style="color:var(--ink);margin-top:4px;font-size:.95rem;"></div>
+        <div id="plato-precios" style="color:var(--muted);margin-top:4px;font-size:.88rem;"></div>
       </div>
-      <div style="width:180px;">
+      <div style="width:190px;">
         <label>Buscar orden (#VD-...)</label>
         <div style="display:flex;gap:6px;">
           <input id="buscar-codigo" placeholder="VD-001" />
@@ -72,22 +86,36 @@
       </div>
     </div>
     <div id="orden-consultada" style="margin-top:10px;"></div>
+
+    <!-- MENÚ SEMANAL: SOLO DÍAS ACTIVOS -->
+    <div id="bloque-semana" style="margin-top:14px;">
+      <strong>Programación semanal activa (días sin servicio no se muestran)</strong>
+      <div id="semana-cliente" class="semana-grid"></div>
+    </div>
+
     <hr style="border:0;border-top:1px solid var(--line);margin:14px 0;">
 
     <div id="form-pedido">
       <div class="row">
         <div><label>Nombre y apellido</label><input id="cli-nombre" required /></div>
         <div><label>Teléfono / WhatsApp</label><input id="cli-tel" required placeholder="0412..." /></div>
+        <div>
+          <label>Día de entrega</label>
+          <select id="cli-dia" onchange="aplicarDiaSeleccionado()"></select>
+        </div>
       </div>
 
-      <h3 style="margin:14px 0 8px;">Entregas (puedes agregar varias direcciones o Pickup $0)</h3>
+      <h3 style="margin:14px 0 8px;">Entregas (solo urbanizaciones habilitadas; si no aparece, no se despacha)</h3>
       <div id="lista-entregas"></div>
-      <button type="button" class="btn sec no-print" onclick="agregarEntrega()">+ Agregar otra dirección / zona</button>
+      <button type="button" class="btn sec no-print" onclick="agregarEntrega()">+ Agregar otra dirección / urbanización</button>
 
       <div class="totales" id="resumen-totales"></div>
 
       <div class="row">
-        <div><label>Referencia de pago (opcional al pedir, puedes enviarla luego)</label><input id="cli-ref" placeholder="Ej. 004912" /></div>
+        <div>
+          <label>Últimos 6 dígitos de referencia (Pago Móvil)</label>
+          <input id="cli-ref" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Ej. 004912" />
+        </div>
       </div>
       <br>
       <button type="button" class="btn" onclick="enviarPedido()">Confirmar pedido y ver datos bancarios</button>
@@ -101,10 +129,10 @@
     <div id="admin-lock" class="card no-print">
       <h3>Acceso Admin</h3>
       <div class="row" style="max-width:340px;">
-        <div><label>PIN de caja</label><input id="admin-pin" type="password" placeholder="Ej. 1234" /></div>
+        <div><label>PIN de caja</label><input id="admin-pin" type="password" placeholder="PIN" /></div>
         <div style="align-self:end;"><button class="btn" onclick="entrarAdmin()">Entrar</button></div>
       </div>
-      <small style="color:var(--muted);">PIN por defecto del MVP: <code>vianda2026</code> (cámbialo luego en el código).</small>
+      <small style="color:var(--muted);">PIN por defecto del MVP: <code>vianda2026</code></small>
     </div>
 
     <div id="admin-panel" style="display:none;">
@@ -124,24 +152,53 @@
           </div>
         </div>
         <div style="margin-top:10px;">
-          <label>Coordenadas bancarias (Pago Móvil / Transferencia / Zelle)</label>
+          <label>Descripción del plato</label>
+          <textarea id="cfg-desc" style="min-height:56px;"></textarea>
+        </div>
+        <div style="margin-top:10px;">
+          <label>Coordenadas bancarias</label>
           <textarea id="cfg-banco"></textarea>
         </div>
-        <br>
-        <button class="btn ok" onclick="guardarConfig()">Guardar configuración</button>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <button class="btn ok" onclick="guardarConfig()">Guardar configuración</button>
+          <small id="cfg-bcv-fecha" style="color:var(--muted);"></small>
+        </div>
       </div>
 
       <div class="card no-print">
-        <h3>Zonas de delivery y Pickup ($0)</h3>
-        <div class="row" style="margin-bottom:10px;">
-          <div><label>Nombre zona</label><input id="zona-nombre" placeholder="Ej. El Rosal" /></div>
-          <div><label>Tarifa ($)</label><input id="zona-precio" type="number" step="0.01" value="0" /></div>
-          <div style="align-self:end;"><button class="btn" onclick="agregarZona()">Agregar zona</button></div>
+        <h3>Programación semanal (Lunes–Domingo)</h3>
+        <small style="color:var(--muted);display:block;margin-bottom:8px;">Desmarca <strong>Activo</strong> en los días sin servicio (ej. feriados) para ocultarlos al cliente.</small>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Activo</th><th>Día</th><th>Plato</th><th>Descripción</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
+            <tbody id="tabla-semana"></tbody>
+          </table>
         </div>
-        <table>
-          <thead><tr><th>Zona</th><th>Tarifa ($)</th><th>Activa</th><th>Acción</th></tr></thead>
-          <tbody id="tabla-zonas"></tbody>
-        </table>
+      </div>
+
+      <div class="card no-print">
+        <h3>Urbanizaciones habilitadas de despacho</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <div><label>Urbanización</label><input id="zona-nombre" placeholder="Ej. Chuao" /></div>
+          <div><label>Tarifa delivery ($)</label><input id="zona-precio" type="number" step="0.01" value="3" /></div>
+          <div style="align-self:end;"><button class="btn" onclick="agregarZona()">Agregar urbanización</button></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Urbanización</th><th>Tarifa ($)</th><th>Acciones</th></tr></thead>
+            <tbody id="tabla-zonas-activas"></tbody>
+          </table>
+        </div>
+
+        <details class="archivo">
+          <summary>Urbanizaciones desactivadas / archivadas (<span id="count-zonas-inactivas">0</span>)</summary>
+          <div style="overflow-x:auto;margin-top:10px;">
+            <table>
+              <thead><tr><th>Urbanización</th><th>Tarifa ($)</th><th>Acciones</th></tr></thead>
+              <tbody id="tabla-zonas-inactivas"></tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       <div class="card">
@@ -161,9 +218,7 @@
         <br>
         <div class="no-print" style="overflow-x:auto;">
           <table>
-            <thead>
-              <tr><th>Código</th><th>Cliente</th><th>Cant.</th><th>Total</th><th>Ref</th><th>Estado</th><th>Check / WhatsApp</th></tr>
-            </thead>
+            <thead><tr><th>Código</th><th>Cliente</th><th>Cant.</th><th>Total</th><th>Ref (6)</th><th>Estado</th><th>Check / WhatsApp</th></tr></thead>
             <tbody id="tabla-pedidos"></tbody>
           </table>
         </div>
@@ -179,10 +234,12 @@
 const SUPABASE_URL = "https://voesdondvglzkwnnumyc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ZMvl_DBLrDyMk-hRj3A9vg_5ThDBRaE";
 const ADMIN_PIN = "vianda2026";
+const DIAS = { 1:"Lunes", 2:"Martes", 3:"Miércoles", 4:"Jueves", 5:"Viernes", 6:"Sábado", 7:"Domingo" };
 
 let config = null;
 let zonas = [];
-let adminAutorizado = false;
+let semana = [];
+let platoActivo = { nombre:"", descripcion:"", precio:0, etiqueta:"Hoy", dia:0 };
 
 const headers = {
   "apikey": SUPABASE_KEY,
@@ -194,7 +251,7 @@ const headers = {
 function alerta(texto, tipo="ok") {
   const el = document.getElementById("alerta");
   el.innerHTML = `<div class="msg ${tipo}">${texto}</div>`;
-  setTimeout(() => { el.innerHTML = ""; }, 4500);
+  setTimeout(() => { el.innerHTML = ""; }, 5000);
 }
 
 function fmtBs(usd) {
@@ -209,12 +266,8 @@ function estadoHorario() {
   const hhmm = `${String(ahora.getHours()).padStart(2,"0")}:${String(ahora.getMinutes()).padStart(2,"0")}`;
   const corte = config.hora_corte || "11:30";
   const cierre = config.hora_cierre || "18:00";
-  if (!config.activo || hhmm > cierre) {
-    return { abierto: false, texto: `Cerrado (cierre ${cierre})` };
-  }
-  if (hhmm > corte) {
-    return { abierto: true, texto: `Corte ${corte} pasado — Pre-orden / sujeto a cupo (cierra ${cierre})` };
-  }
+  if (!config.activo || hhmm > cierre) return { abierto: false, texto: `Cerrado (cierre ${cierre})` };
+  if (hhmm > corte) return { abierto: true, texto: `Corte ${corte} pasado — Pre-orden (cierra ${cierre})` };
   return { abierto: true, texto: `Abierto hasta las ${corte} (cierre ${cierre})` };
 }
 
@@ -225,28 +278,129 @@ async function api(path, method="GET", body=null) {
     body: body ? JSON.stringify(body) : null
   });
   if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  if (res.status === 204) return null;
+  const txt = await res.text();
+  return txt ? JSON.parse(txt) : null;
+}
+
+function diasActivosSemana() {
+  return semana.filter(s => (s.activo ?? true) && (s.plato || "").trim().length > 0);
+}
+
+function renderSemanaCliente() {
+  const bloque = document.getElementById("bloque-semana");
+  const box = document.getElementById("semana-cliente");
+  const selDia = document.getElementById("cli-dia");
+  const activos = diasActivosSemana();
+
+  const prevVal = selDia.value || "0";
+  selDia.innerHTML = `<option value="0">Menú activo de hoy</option>` + activos.map(d =>
+    `<option value="${d.dia_semana}">${DIAS[d.dia_semana]}</option>`
+  ).join("");
+  const exists = prevVal === "0" || activos.some(d => String(d.dia_semana) === String(prevVal));
+  selDia.value = exists ? prevVal : "0";
+
+  if (!activos.length) {
+    bloque.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+  bloque.style.display = "block";
+  const diaSel = Number(selDia.value || 0);
+  box.innerHTML = activos.map(d => `
+    <div class="dia-card ${diaSel === Number(d.dia_semana) ? "activo" : ""}">
+      <div>
+        <strong>${DIAS[d.dia_semana]} — $${Number(d.precio || 0).toFixed(2)}</strong>
+        <div style="font-weight:600;margin-top:2px;">${d.plato}</div>
+        <small style="color:var(--muted);">${d.descripcion || ""}</small>
+      </div>
+      <button type="button" class="btn sec" style="padding:6px 8px;font-size:.78rem;" onclick="seleccionarDiaPedido(${d.dia_semana})">Programar</button>
+    </div>
+  `).join("");
+}
+
+function seleccionarDiaPedido(dia) {
+  document.getElementById("cli-dia").value = String(dia);
+  aplicarDiaSeleccionado();
+  document.getElementById("form-pedido").scrollIntoView({ behavior:"smooth" });
+}
+
+function aplicarDiaSeleccionado() {
+  const dia = Number(document.getElementById("cli-dia").value || 0);
+  if (!config) return;
+  if (dia === 0) {
+    platoActivo = {
+      nombre: config.plato_del_dia,
+      descripcion: config.descripcion_plato || "",
+      precio: Number(config.precio_plato || 0),
+      etiqueta: "Hoy",
+      dia: 0
+    };
+  } else {
+    const item = diasActivosSemana().find(s => Number(s.dia_semana) === dia);
+    if (!item) {
+      document.getElementById("cli-dia").value = "0";
+      return aplicarDiaSeleccionado();
+    }
+    platoActivo = {
+      nombre: item.plato,
+      descripcion: item.descripcion || config.descripcion_plato || "",
+      precio: Number(item.precio ?? config.precio_plato ?? 0),
+      etiqueta: DIAS[dia],
+      dia
+    };
+  }
+  document.getElementById("plato-titulo").textContent = `${platoActivo.nombre} — $${platoActivo.precio.toFixed(2)} (${platoActivo.etiqueta})`;
+  document.getElementById("plato-desc").textContent = platoActivo.descripcion;
+  renderSemanaCliente();
+  calcularTotales();
+}
+
+function opcionesZonasHtml(selectedId = null) {
+  const zonasActivas = zonas.filter(z => z.activa);
+  return zonasActivas.map(z => {
+    const precio = Number(z.precio_delivery || 0).toFixed(2);
+    const sel = selectedId !== null && String(z.id) === String(selectedId) ? "selected" : "";
+    return `<option value="${z.id}" ${sel}>${z.nombre} $${precio}</option>`;
+  }).join("");
 }
 
 async function init() {
   try {
     const cfgRows = await api("config_diaria?id=eq.1");
     config = cfgRows[0];
-    zonas = await api("zonas?order=id.asc");
+    zonas = await api("zonas?order=nombre.asc");
+    try {
+      semana = await api("menu_semanal?order=dia_semana.asc");
+    } catch (_) {
+      semana = [];
+    }
 
     document.getElementById("status-horario").textContent = estadoHorario().texto;
-    document.getElementById("plato-titulo").textContent = `${config.plato_del_dia} — $${Number(config.precio_plato).toFixed(2)}`;
     document.getElementById("plato-precios").textContent = config.tasa_bcv
-      ? `Tasa BCV referencial: Bs. ${Number(config.tasa_bcv).toFixed(4)} por $`
+      ? `Tasa BCV: Bs. ${Number(config.tasa_bcv).toFixed(4)} por $`
       : "Configura la tasa BCV en Admin para mostrar Bs.";
 
+    aplicarDiaSeleccionado();
     if (document.getElementById("lista-entregas").children.length === 0) {
       agregarEntrega();
+    } else {
+      refrescarSelectsEntregas();
     }
     calcularTotales();
   } catch (e) {
     alerta("Error conectando con Supabase: " + e.message, "err");
   }
+}
+
+function refrescarSelectsEntregas() {
+  const activas = zonas.filter(z => z.activa);
+  document.querySelectorAll(".entrega-box").forEach(box => {
+    const sel = box.querySelector(".ent-zona");
+    const prev = sel.value;
+    const stillValid = activas.some(z => String(z.id) === String(prev));
+    sel.innerHTML = opcionesZonasHtml(stillValid ? prev : (activas[0]?.id ?? null));
+  });
 }
 
 function cambiarVista(vista) {
@@ -258,17 +412,18 @@ function cambiarVista(vista) {
 
 function agregarEntrega() {
   const zonasActivas = zonas.filter(z => z.activa);
-  const opciones = zonasActivas.map(z =>
-    `<option value="${z.id}" data-precio="${z.precio_delivery}" data-nombre="${z.nombre}">${z.nombre} ($${Number(z.precio_delivery).toFixed(2)})</option>`
-  ).join("");
+  if (!zonasActivas.length) {
+    alerta("No hay urbanizaciones de despacho habilitadas en este momento.", "err");
+    return;
+  }
 
   const div = document.createElement("div");
   div.className = "entrega-box";
   div.innerHTML = `
     <div class="row">
       <div><label>Cantidad</label><input type="number" min="1" value="1" class="ent-cant" onchange="calcularTotales()" /></div>
-      <div><label>Zona / Pickup</label><select class="ent-zona" onchange="calcularTotales()">${opciones}</select></div>
-      <div><label>Dirección (si es delivery)</label><input class="ent-dir" placeholder="Ej. CCCT Torre X, piso Y" /></div>
+      <div><label>Urbanización</label><select class="ent-zona" onchange="calcularTotales()">${opcionesZonasHtml()}</select></div>
+      <div><label>Dirección (si es delivery)</label><input class="ent-dir" placeholder="Ej. Av. Principal, edif. / piso" /></div>
       <div><label>Referencia</label><input class="ent-ref" placeholder="Lobby / puerta" /></div>
     </div>
     <div style="margin-top:6px;text-align:right;">
@@ -280,31 +435,33 @@ function agregarEntrega() {
 }
 
 function leerEntregas() {
+  const activas = zonas.filter(z => z.activa);
   return [...document.querySelectorAll(".entrega-box")].map(box => {
     const sel = box.querySelector(".ent-zona");
-    const opt = sel.options[sel.selectedIndex];
+    const zonaObj = activas.find(z => String(z.id) === String(sel.value));
+    if (!zonaObj) return null;
     return {
       cantidad: Math.max(1, parseInt(box.querySelector(".ent-cant").value || "1", 10)),
-      zona_nombre: opt ? opt.dataset.nombre : "Pickup ($0)",
-      precio_delivery: opt ? Number(opt.dataset.precio) : 0,
+      zona_nombre: zonaObj.nombre,
+      precio_delivery: Number(zonaObj.precio_delivery),
       direccion: box.querySelector(".ent-dir").value.trim(),
       referencia: box.querySelector(".ent-ref").value.trim()
     };
-  });
+  }).filter(Boolean);
 }
 
 function calcularTotales() {
   if (!config) return;
   const entregas = leerEntregas();
   const cantTotal = entregas.reduce((a, b) => a + b.cantidad, 0);
-  const subComida = cantTotal * Number(config.precio_plato);
+  const subComida = cantTotal * Number(platoActivo.precio || config.precio_plato);
   const totDelivery = entregas.reduce((a, b) => a + b.precio_delivery, 0);
   const total = subComida + totDelivery;
 
   document.getElementById("resumen-totales").innerHTML = `
-    <div><strong>Cantidad total:</strong> ${cantTotal} × ${config.plato_del_dia}</div>
+    <div><strong>Día:</strong> ${platoActivo.etiqueta} | <strong>Cantidad total:</strong> ${cantTotal} × ${platoActivo.nombre}</div>
     <div><strong>Subtotal comida:</strong> $${subComida.toFixed(2)}${fmtBs(subComida)}</div>
-    <div><strong>Delivery / Pickup:</strong> $${totDelivery.toFixed(2)}${fmtBs(totDelivery)}</div>
+    <div><strong>Envío (urbanización):</strong> $${totDelivery.toFixed(2)}${fmtBs(totDelivery)}</div>
     <div style="font-size:1.1rem;margin-top:4px;"><strong>Total a pagar: $${total.toFixed(2)}${fmtBs(total)}</strong></div>
   `;
   return { entregas, cantTotal, subComida, totDelivery, total };
@@ -313,30 +470,26 @@ function calcularTotales() {
 async function enviarPedido() {
   const nombre = document.getElementById("cli-nombre").value.trim();
   const tel = document.getElementById("cli-tel").value.trim();
-  const ref = document.getElementById("cli-ref").value.trim();
+  const ref = document.getElementById("cli-ref").value.replace(/\D/g, "");
   const { entregas, cantTotal, subComida, totDelivery, total } = calcularTotales();
-
-  if (!nombre || !tel || entregas.length === 0) {
-    return alerta("Completa nombre, teléfono y al menos una entrega.", "err");
-  }
+  if (!nombre || !tel || entregas.length === 0) return alerta("Completa nombre, teléfono y una urbanización habilitada.", "err");
+  if (ref.length !== 6) return alerta("Ingresa los últimos 6 números de referencia del Pago Móvil.", "err");
 
   const codigo = "VD-" + String(Math.floor(100 + Math.random() * 900)) + "-" + Date.now().toString().slice(-3);
-
   try {
     const [pedido] = await api("pedidos", "POST", {
       codigo,
       cliente_nombre: nombre,
       cliente_telefono: tel,
-      plato: config.plato_del_dia,
-      precio_unitario: config.precio_plato,
+      plato: `${platoActivo.nombre} (${platoActivo.etiqueta})`,
+      precio_unitario: platoActivo.precio,
       cantidad_total: cantTotal,
       subtotal_comida: subComida,
       total_delivery: totDelivery,
       total_pagar: total,
-      referencia_pago: ref || null,
+      referencia_pago: ref,
       estado: "PENDIENTE_PAGO"
     });
-
     await api("entregas", "POST", entregas.map(e => ({ ...e, pedido_id: pedido.id })));
 
     document.getElementById("form-pedido").style.display = "none";
@@ -344,9 +497,10 @@ async function enviarPedido() {
     conf.style.display = "block";
     conf.innerHTML = `
       <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
+      <p><strong>Referencia (6 dígitos):</strong> ${ref}</p>
       <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
       <p><strong>Coordenadas bancarias:</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
-      <p>Estado actual: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span>. Cuando el banco confirme, pasará a <strong>EN PROCESO</strong>.</p>
+      <p>Estado: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span> — Se activa a <strong>EN_PROCESO</strong> al verificar el pago.</p>
       <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
     `;
   } catch (e) {
@@ -359,24 +513,33 @@ async function buscarOrden() {
   if (!cod) return;
   const rows = await api(`pedidos?codigo=eq.${encodeURIComponent(cod)}`);
   const box = document.getElementById("orden-consultada");
-  if (!rows.length) {
-    box.innerHTML = `<div class="msg err">No se encontró ${cod}</div>`;
-    return;
-  }
+  if (!rows.length) return box.innerHTML = `<div class="msg err">No se encontró ${cod}</div>`;
   const p = rows[0];
-  const msgEstado = p.estado === "EN_PROCESO" ? "Tu orden está en proceso." : p.estado;
-  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${msgEstado}</span></div>`;
+  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${p.estado === "EN_PROCESO" ? "Tu orden está en proceso." : p.estado}</span></div>`;
 }
 
 function entrarAdmin() {
   if (document.getElementById("admin-pin").value === ADMIN_PIN) {
-    adminAutorizado = true;
     document.getElementById("admin-lock").style.display = "none";
     document.getElementById("admin-panel").style.display = "block";
     cargarAdmin();
   } else {
     alerta("PIN incorrecto", "err");
   }
+}
+
+function filaZonaHtml(z) {
+  return `
+    <tr>
+      <td><input id="zona-nom-${z.id}" value="${(z.nombre || "").replace(/"/g,'&quot;')}" /></td>
+      <td style="width:110px;"><input id="zona-pre-${z.id}" type="number" step="0.01" value="${Number(z.precio_delivery || 0)}" /></td>
+      <td style="white-space:nowrap;display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="editarZona(${z.id})">Guardar</button>
+        <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="toggleZona(${z.id}, ${!z.activa})">${z.activa ? "Desactivar" : "Activar"}</button>
+        <button class="btn del" style="padding:6px 9px;font-size:.8rem;" onclick="eliminarZona(${z.id})">Eliminar</button>
+      </td>
+    </tr>
+  `;
 }
 
 async function cargarAdmin() {
@@ -387,29 +550,88 @@ async function cargarAdmin() {
   document.getElementById("cfg-corte").value = config.hora_corte || "11:30";
   document.getElementById("cfg-cierre").value = config.hora_cierre || "18:00";
   document.getElementById("cfg-activo").value = String(config.activo);
+  document.getElementById("cfg-desc").value = config.descripcion_plato || "";
   document.getElementById("cfg-banco").value = config.datos_bancarios || "";
+  document.getElementById("cfg-bcv-fecha").textContent = config.tasa_bcv_actualizada_at
+    ? "Última tasa: " + new Date(config.tasa_bcv_actualizada_at).toLocaleString()
+    : "";
 
-  document.getElementById("tabla-zonas").innerHTML = zonas.map(z => `
-    <tr>
-      <td>${z.nombre}</td>
-      <td>$${Number(z.precio_delivery).toFixed(2)}</td>
-      <td>${z.activa ? "Sí" : "No"}</td>
-      <td><button class="btn sec" onclick="toggleZona(${z.id}, ${!z.activa})">${z.activa ? "Desactivar" : "Activar"}</button></td>
-    </tr>
-  `).join("");
+  document.getElementById("tabla-semana").innerHTML = [1,2,3,4,5,6,7].map(dia => {
+    const d = semana.find(x => Number(x.dia_semana) === dia) || { dia_semana: dia, plato: "", descripcion: "", precio: 0, activo: false };
+    const checked = d.activo ? "checked" : "";
+    return `
+      <tr>
+        <td style="width:65px;text-align:center;"><input type="checkbox" id="sem-act-${dia}" ${checked} style="width:auto;" /></td>
+        <td><strong>${DIAS[dia]}</strong></td>
+        <td><input id="sem-plato-${dia}" value="${(d.plato || "").replace(/"/g,'&quot;')}" placeholder="Sin menú" /></td>
+        <td><input id="sem-desc-${dia}" value="${(d.descripcion || "").replace(/"/g,'&quot;')}" placeholder="Ingredientes, contorno..." /></td>
+        <td style="width:95px;"><input id="sem-precio-${dia}" type="number" step="0.01" value="${Number(d.precio || 0)}" /></td>
+        <td style="white-space:nowrap;">
+          <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="guardarDia(${dia})">Guardar</button>
+          <button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="cargarDiaAHoy(${dia})">Usar hoy</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  const activas = zonas.filter(z => z.activa);
+  const inactivas = zonas.filter(z => !z.activa);
+  document.getElementById("tabla-zonas-activas").innerHTML = activas.map(filaZonaHtml).join("") || `<tr><td colspan="3" style="color:var(--muted);">Sin urbanizaciones activas.</td></tr>`;
+  document.getElementById("tabla-zonas-inactivas").innerHTML = inactivas.map(filaZonaHtml).join("") || `<tr><td colspan="3" style="color:var(--muted);">Sin urbanizaciones desactivadas.</td></tr>`;
+  document.getElementById("count-zonas-inactivas").textContent = String(inactivas.length);
 
   await cargarPedidos();
 }
 
+async function guardarDia(dia) {
+  const payload = {
+    dia_semana: dia,
+    activo: document.getElementById(`sem-act-${dia}`).checked,
+    plato: document.getElementById(`sem-plato-${dia}`).value.trim(),
+    descripcion: document.getElementById(`sem-desc-${dia}`).value.trim(),
+    precio: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
+    updated_at: new Date().toISOString()
+  };
+  const existe = semana.some(x => Number(x.dia_semana) === dia);
+  try {
+    if (existe) {
+      await api(`menu_semanal?dia_semana=eq.${dia}`, "PATCH", payload);
+    } else {
+      await api("menu_semanal", "POST", payload);
+    }
+    alerta(`Menú del ${DIAS[dia]} guardado`);
+    await cargarAdmin();
+  } catch (e) {
+    alerta("Revisa que la tabla menu_semanal tenga la columna 'activo' (boolean): " + e.message, "err");
+  }
+}
+
+async function cargarDiaAHoy(dia) {
+  await guardarDia(dia);
+  await api("config_diaria?id=eq.1", "PATCH", {
+    plato_del_dia: document.getElementById(`sem-plato-${dia}`).value.trim(),
+    descripcion_plato: document.getElementById(`sem-desc-${dia}`).value.trim(),
+    precio_plato: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
+    updated_at: new Date().toISOString()
+  });
+  alerta(`Cargado ${DIAS[dia]} como menú de hoy`);
+  await cargarAdmin();
+}
+
 async function guardarConfig() {
+  const nuevaTasa = Number(document.getElementById("cfg-bcv").value || 0);
+  const cambioTasa = nuevaTasa !== Number(config?.tasa_bcv || 0);
   await api("config_diaria?id=eq.1", "PATCH", {
     plato_del_dia: document.getElementById("cfg-plato").value.trim(),
+    descripcion_plato: document.getElementById("cfg-desc").value.trim(),
     precio_plato: Number(document.getElementById("cfg-precio").value || 0),
-    tasa_bcv: Number(document.getElementById("cfg-bcv").value || 0),
+    tasa_bcv: nuevaTasa,
+    tasa_bcv_actualizada_at: cambioTasa ? new Date().toISOString() : config.tasa_bcv_actualizada_at,
     hora_corte: document.getElementById("cfg-corte").value.trim(),
     hora_cierre: document.getElementById("cfg-cierre").value.trim(),
     activo: document.getElementById("cfg-activo").value === "true",
-    datos_bancarios: document.getElementById("cfg-banco").value
+    datos_bancarios: document.getElementById("cfg-banco").value,
+    updated_at: new Date().toISOString()
   });
   alerta("Configuración guardada");
   await init();
@@ -421,13 +643,33 @@ async function agregarZona() {
   if (!nombre) return;
   await api("zonas", "POST", { nombre, precio_delivery: precio, activa: true });
   document.getElementById("zona-nombre").value = "";
-  alerta("Zona agregada");
+  alerta("Urbanización agregada");
+  await cargarAdmin();
+}
+
+async function editarZona(id) {
+  const nombre = document.getElementById(`zona-nom-${id}`).value.trim();
+  const precio = Number(document.getElementById(`zona-pre-${id}`).value || 0);
+  if (!nombre) return alerta("El nombre de la urbanización no puede estar vacío.", "err");
+  await api(`zonas?id=eq.${id}`, "PATCH", { nombre, precio_delivery: precio });
+  alerta("Urbanización actualizada");
   await cargarAdmin();
 }
 
 async function toggleZona(id, activa) {
   await api(`zonas?id=eq.${id}`, "PATCH", { activa });
   await cargarAdmin();
+}
+
+async function eliminarZona(id) {
+  if (!confirm("¿Eliminar esta urbanización de la base de datos?")) return;
+  try {
+    await api(`zonas?id=eq.${id}`, "DELETE");
+    alerta("Urbanización eliminada");
+    await cargarAdmin();
+  } catch (e) {
+    alerta("No se pudo eliminar (puede tener pedidos asociados). Usa Desactivar.", "err");
+  }
 }
 
 async function cargarPedidos() {
@@ -458,12 +700,9 @@ async function cargarPedidos() {
     const subs = entregas.filter(e => e.pedido_id === p.id);
     return `
       <div class="comanda">
-        <div style="display:flex;justify-content:space-between;">
-          <strong>${p.codigo}</strong>
-          <span>${p.estado}</span>
-        </div>
+        <div style="display:flex;justify-content:space-between;"><strong>${p.codigo}</strong><span>${p.estado}</span></div>
         <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
-        <div><strong>Plato:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref:</strong> ${p.referencia_pago || "-"}</div>
+        <div><strong>Plato:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref (6):</strong> ${p.referencia_pago || "-"}</div>
         <ul style="margin:6px 0 0 18px;">
           ${subs.map(s => `<li><strong>${s.cantidad}x</strong> — ${s.zona_nombre} ($${Number(s.precio_delivery).toFixed(2)}) — ${s.direccion || "Pickup"} ${s.referencia ? `(${s.referencia})` : ""}</li>`).join("")}
         </ul>
