@@ -17,11 +17,13 @@
     .tabs button.active { background:#fff; color:var(--brand); }
     main { max-width:1040px; margin:18px auto; padding:0 14px 40px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
-    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
     .semana-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
     .dia-card { border:1px solid var(--line); border-radius:10px; padding:10px; background:#fcfbf9; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
     .dia-card.activo { border-color:var(--brand); box-shadow:0 0 0 1px var(--brand); }
     .dia-card strong { display:block; color:var(--brand); }
+    .bebidas-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+    .bebida-item { border:1px solid var(--line); border-radius:10px; padding:10px; background:#fcfbf9; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     label { display:block; font-size:.82rem; color:var(--muted); margin-bottom:4px; font-weight:600; }
     input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; background:#fff; }
     textarea { min-height:74px; }
@@ -30,10 +32,12 @@
     .btn.ok { background:var(--ok); color:#fff; }
     .btn.del { background:#fdecea; color:var(--brand); border:1px solid #f2c5c1; }
     .entrega-box { border:1px dashed var(--line); border-radius:10px; padding:10px; margin-bottom:10px; background:#fcfbf9; }
+    .banco-box { background:#fff8f6; border:1px solid #ecc7c2; border-radius:10px; padding:12px; margin:12px 0; }
     .totales { background:#faf7f2; border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; }
     .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:.75rem; font-weight:700; }
     .PENDIENTE_PAGO { background:#fff3cd; color:var(--warn); }
     .EN_PROCESO { background:#d4edda; color:var(--ok); }
+    .ENTREGADO { background:#dbeafe; color:#1d4ed8; }
     .DESPACHADO { background:#e2e8f0; color:#334155; }
     table { width:100%; border-collapse:collapse; font-size:.9rem; }
     th, td { border-bottom:1px solid var(--line); padding:8px; text-align:left; vertical-align:middle; }
@@ -105,11 +109,21 @@
         </div>
       </div>
 
-      <h3 style="margin:14px 0 8px;">Entregas (solo urbanizaciones habilitadas; si no aparece, no se despacha)</h3>
+      <h3 style="margin:14px 0 8px;">Entregas (urbanizaciones habilitadas + hora de entrega)</h3>
       <div id="lista-entregas"></div>
       <button type="button" class="btn sec no-print" onclick="agregarEntrega()">+ Agregar otra dirección / urbanización</button>
 
+      <div id="bloque-bebidas" style="margin-top:14px;">
+        <h3 style="margin:0 0 8px;">Bebidas (opcional)</h3>
+        <div id="lista-bebidas" class="bebidas-grid"></div>
+      </div>
+
       <div class="totales" id="resumen-totales"></div>
+
+      <div class="banco-box">
+        <strong>Datos para Pago Móvil / Transferencia</strong>
+        <pre id="banco-cliente" style="white-space:pre-wrap;margin:6px 0 0;font-family:inherit;">Cargando datos bancarios...</pre>
+      </div>
 
       <div class="row">
         <div>
@@ -118,7 +132,7 @@
         </div>
       </div>
       <br>
-      <button type="button" class="btn" onclick="enviarPedido()">Confirmar pedido y ver datos bancarios</button>
+      <button type="button" class="btn" onclick="enviarPedido()">Confirmar pedido y ver comprobante</button>
     </div>
 
     <div id="confirmacion-pago" class="card" style="display:none;background:#faf7f2;"></div>
@@ -156,7 +170,7 @@
           <textarea id="cfg-desc" style="min-height:56px;"></textarea>
         </div>
         <div style="margin-top:10px;">
-          <label>Coordenadas bancarias</label>
+          <label>Coordenadas bancarias (Pago Móvil)</label>
           <textarea id="cfg-banco"></textarea>
         </div>
         <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -167,11 +181,25 @@
 
       <div class="card no-print">
         <h3>Programación semanal (Lunes–Domingo)</h3>
-        <small style="color:var(--muted);display:block;margin-bottom:8px;">Desmarca <strong>Activo</strong> en los días sin servicio (ej. feriados) para ocultarlos al cliente.</small>
         <div style="overflow-x:auto;">
           <table>
             <thead><tr><th>Activo</th><th>Día</th><th>Plato</th><th>Descripción</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
             <tbody id="tabla-semana"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card no-print">
+        <h3>Bebidas</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <div><label>Nombre bebida</label><input id="beb-nombre" placeholder="Ej. Agua mineral / Té frío" /></div>
+          <div><label>Precio ($)</label><input id="beb-precio" type="number" step="0.01" value="1.50" /></div>
+          <div style="align-self:end;"><button class="btn" onclick="agregarBebida()">Agregar bebida</button></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Bebida</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
+            <tbody id="tabla-bebidas"></tbody>
           </table>
         </div>
       </div>
@@ -203,12 +231,13 @@
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <h3 style="margin:0;">Pedidos y Check Bancario</h3>
+          <h3 style="margin:0;">Pedidos, Check Bancario y Entrega</h3>
           <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="filtro-estado" onchange="cargarPedidos()">
               <option value="">Todos</option>
               <option value="PENDIENTE_PAGO">Pendiente pago</option>
               <option value="EN_PROCESO">En proceso</option>
+              <option value="ENTREGADO">Entregado</option>
               <option value="DESPACHADO">Despachado</option>
             </select>
             <button class="btn sec" onclick="cargarPedidos()">Actualizar</button>
@@ -218,7 +247,7 @@
         <br>
         <div class="no-print" style="overflow-x:auto;">
           <table>
-            <thead><tr><th>Código</th><th>Cliente</th><th>Cant.</th><th>Total</th><th>Ref (6)</th><th>Estado</th><th>Check / WhatsApp</th></tr></thead>
+            <thead><tr><th>Código</th><th>Cliente</th><th>Cant.</th><th>Total</th><th>Ref (6)</th><th>Estado</th><th>Acciones WhatsApp</th></tr></thead>
             <tbody id="tabla-pedidos"></tbody>
           </table>
         </div>
@@ -239,6 +268,7 @@ const DIAS = { 1:"Lunes", 2:"Martes", 3:"Miércoles", 4:"Jueves", 5:"Viernes", 6
 let config = null;
 let zonas = [];
 let semana = [];
+let bebidas = [];
 let platoActivo = { nombre:"", descripcion:"", precio:0, etiqueta:"Hoy", dia:0 };
 
 const headers = {
@@ -319,6 +349,45 @@ function renderSemanaCliente() {
   `).join("");
 }
 
+function renderBebidasCliente() {
+  const bloque = document.getElementById("bloque-bebidas");
+  const box = document.getElementById("lista-bebidas");
+  const prevCant = {};
+  box.querySelectorAll(".beb-cant").forEach(inp => { prevCant[inp.dataset.id] = inp.value; });
+
+  const activas = bebidas.filter(b => b.activa);
+  if (!activas.length) {
+    bloque.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+  bloque.style.display = "block";
+  box.innerHTML = activas.map(b => `
+    <div class="bebida-item">
+      <div>
+        <strong>${b.nombre}</strong><br>
+        <small style="color:var(--muted);">$${Number(b.precio || 0).toFixed(2)}</small>
+      </div>
+      <input type="number" min="0" value="${prevCant[b.id] || 0}" data-id="${b.id}" class="beb-cant" style="width:74px;" onchange="calcularTotales()" />
+    </div>
+  `).join("");
+}
+
+function leerBebidasSeleccionadas() {
+  const activas = bebidas.filter(b => b.activa);
+  const items = [];
+  let subtotal = 0;
+  document.querySelectorAll(".beb-cant").forEach(inp => {
+    const cant = Math.max(0, parseInt(inp.value || "0", 10));
+    const b = activas.find(x => String(x.id) === String(inp.dataset.id));
+    if (b && cant > 0) {
+      subtotal += cant * Number(b.precio || 0);
+      items.push(`${cant}x ${b.nombre}`);
+    }
+  });
+  return { items, subtotal, resumen: items.join(", ") };
+}
+
 function seleccionarDiaPedido(dia) {
   document.getElementById("cli-dia").value = String(dia);
   aplicarDiaSeleccionado();
@@ -370,17 +439,16 @@ async function init() {
     const cfgRows = await api("config_diaria?id=eq.1");
     config = cfgRows[0];
     zonas = await api("zonas?order=nombre.asc");
-    try {
-      semana = await api("menu_semanal?order=dia_semana.asc");
-    } catch (_) {
-      semana = [];
-    }
+    try { semana = await api("menu_semanal?order=dia_semana.asc"); } catch (_) { semana = []; }
+    try { bebidas = await api("bebidas?order=nombre.asc"); } catch (_) { bebidas = []; }
 
     document.getElementById("status-horario").textContent = estadoHorario().texto;
+    document.getElementById("banco-cliente").textContent = config.datos_bancarios || "Sin datos bancarios configurados.";
     document.getElementById("plato-precios").textContent = config.tasa_bcv
       ? `Tasa BCV: Bs. ${Number(config.tasa_bcv).toFixed(4)} por $`
       : "Configura la tasa BCV en Admin para mostrar Bs.";
 
+    renderBebidasCliente();
     aplicarDiaSeleccionado();
     if (document.getElementById("lista-entregas").children.length === 0) {
       agregarEntrega();
@@ -423,6 +491,7 @@ function agregarEntrega() {
     <div class="row">
       <div><label>Cantidad</label><input type="number" min="1" value="1" class="ent-cant" onchange="calcularTotales()" /></div>
       <div><label>Urbanización</label><select class="ent-zona" onchange="calcularTotales()">${opcionesZonasHtml()}</select></div>
+      <div><label>Hora de entrega</label><input type="time" class="ent-hora" value="12:30" /></div>
       <div><label>Dirección (si es delivery)</label><input class="ent-dir" placeholder="Ej. Av. Principal, edif. / piso" /></div>
       <div><label>Referencia</label><input class="ent-ref" placeholder="Lobby / puerta" /></div>
     </div>
@@ -444,6 +513,7 @@ function leerEntregas() {
       cantidad: Math.max(1, parseInt(box.querySelector(".ent-cant").value || "1", 10)),
       zona_nombre: zonaObj.nombre,
       precio_delivery: Number(zonaObj.precio_delivery),
+      hora_entrega: box.querySelector(".ent-hora").value || "",
       direccion: box.querySelector(".ent-dir").value.trim(),
       referencia: box.querySelector(".ent-ref").value.trim()
     };
@@ -453,53 +523,70 @@ function leerEntregas() {
 function calcularTotales() {
   if (!config) return;
   const entregas = leerEntregas();
+  const beb = leerBebidasSeleccionadas();
   const cantTotal = entregas.reduce((a, b) => a + b.cantidad, 0);
   const subComida = cantTotal * Number(platoActivo.precio || config.precio_plato);
   const totDelivery = entregas.reduce((a, b) => a + b.precio_delivery, 0);
-  const total = subComida + totDelivery;
+  const total = subComida + beb.subtotal + totDelivery;
 
   document.getElementById("resumen-totales").innerHTML = `
     <div><strong>Día:</strong> ${platoActivo.etiqueta} | <strong>Cantidad total:</strong> ${cantTotal} × ${platoActivo.nombre}</div>
     <div><strong>Subtotal comida:</strong> $${subComida.toFixed(2)}${fmtBs(subComida)}</div>
+    ${beb.subtotal > 0 ? `<div><strong>Bebidas (${beb.resumen}):</strong> $${beb.subtotal.toFixed(2)}${fmtBs(beb.subtotal)}</div>` : ""}
     <div><strong>Envío (urbanización):</strong> $${totDelivery.toFixed(2)}${fmtBs(totDelivery)}</div>
     <div style="font-size:1.1rem;margin-top:4px;"><strong>Total a pagar: $${total.toFixed(2)}${fmtBs(total)}</strong></div>
   `;
-  return { entregas, cantTotal, subComida, totDelivery, total };
+  return { entregas, beb, cantTotal, subComida, totDelivery, total };
 }
 
 async function enviarPedido() {
   const nombre = document.getElementById("cli-nombre").value.trim();
   const tel = document.getElementById("cli-tel").value.trim();
   const ref = document.getElementById("cli-ref").value.replace(/\D/g, "");
-  const { entregas, cantTotal, subComida, totDelivery, total } = calcularTotales();
+  const { entregas, beb, cantTotal, subComida, totDelivery, total } = calcularTotales();
   if (!nombre || !tel || entregas.length === 0) return alerta("Completa nombre, teléfono y una urbanización habilitada.", "err");
   if (ref.length !== 6) return alerta("Ingresa los últimos 6 números de referencia del Pago Móvil.", "err");
 
   const codigo = "VD-" + String(Math.floor(100 + Math.random() * 900)) + "-" + Date.now().toString().slice(-3);
+  const platoTexto = beb.resumen
+    ? `${platoActivo.nombre} (${platoActivo.etiqueta}) + Bebidas: ${beb.resumen}`
+    : `${platoActivo.nombre} (${platoActivo.etiqueta})`;
+
   try {
-    const [pedido] = await api("pedidos", "POST", {
+    const payloadPedido = {
       codigo,
       cliente_nombre: nombre,
       cliente_telefono: tel,
-      plato: `${platoActivo.nombre} (${platoActivo.etiqueta})`,
+      plato: platoTexto,
       precio_unitario: platoActivo.precio,
       cantidad_total: cantTotal,
-      subtotal_comida: subComida,
+      subtotal_comida: subComida + beb.subtotal,
       total_delivery: totDelivery,
       total_pagar: total,
       referencia_pago: ref,
       estado: "PENDIENTE_PAGO"
-    });
-    await api("entregas", "POST", entregas.map(e => ({ ...e, pedido_id: pedido.id })));
+    };
+    const [pedido] = await api("pedidos", "POST", payloadPedido);
+
+    const entregasPayload = entregas.map(e => ({
+      pedido_id: pedido.id,
+      cantidad: e.cantidad,
+      zona_nombre: e.zona_nombre,
+      precio_delivery: e.precio_delivery,
+      direccion: e.hora_entrega ? `[Hora ${e.hora_entrega}] ${e.direccion}`.trim() : e.direccion,
+      referencia: e.referencia
+    }));
+    await api("entregas", "POST", entregasPayload);
 
     document.getElementById("form-pedido").style.display = "none";
     const conf = document.getElementById("confirmacion-pago");
     conf.style.display = "block";
     conf.innerHTML = `
       <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
+      <p><strong>Detalle:</strong> ${platoTexto}</p>
       <p><strong>Referencia (6 dígitos):</strong> ${ref}</p>
       <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
-      <p><strong>Coordenadas bancarias:</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
+      <p><strong>Coordenadas bancarias (Pago Móvil):</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
       <p>Estado: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span> — Se activa a <strong>EN_PROCESO</strong> al verificar el pago.</p>
       <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
     `;
@@ -515,7 +602,7 @@ async function buscarOrden() {
   const box = document.getElementById("orden-consultada");
   if (!rows.length) return box.innerHTML = `<div class="msg err">No se encontró ${cod}</div>`;
   const p = rows[0];
-  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${p.estado === "EN_PROCESO" ? "Tu orden está en proceso." : p.estado}</span></div>`;
+  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${p.estado}</span></div>`;
 }
 
 function entrarAdmin() {
@@ -574,6 +661,18 @@ async function cargarAdmin() {
     `;
   }).join("");
 
+  document.getElementById("tabla-bebidas").innerHTML = bebidas.map(b => `
+    <tr>
+      <td><input id="beb-nom-${b.id}" value="${(b.nombre || "").replace(/"/g,'&quot;')}" /></td>
+      <td style="width:110px;"><input id="beb-pre-${b.id}" type="number" step="0.01" value="${Number(b.precio || 0)}" /></td>
+      <td style="white-space:nowrap;display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="editarBebida(${b.id})">Guardar</button>
+        <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="toggleBebida(${b.id}, ${!b.activa})">${b.activa ? "Desactivar" : "Activar"}</button>
+        <button class="btn del" style="padding:6px 9px;font-size:.8rem;" onclick="eliminarBebida(${b.id})">Eliminar</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="3" style="color:var(--muted);">Sin bebidas registradas.</td></tr>`;
+
   const activas = zonas.filter(z => z.activa);
   const inactivas = zonas.filter(z => !z.activa);
   document.getElementById("tabla-zonas-activas").innerHTML = activas.map(filaZonaHtml).join("") || `<tr><td colspan="3" style="color:var(--muted);">Sin urbanizaciones activas.</td></tr>`;
@@ -581,6 +680,37 @@ async function cargarAdmin() {
   document.getElementById("count-zonas-inactivas").textContent = String(inactivas.length);
 
   await cargarPedidos();
+}
+
+async function agregarBebida() {
+  const nombre = document.getElementById("beb-nombre").value.trim();
+  const precio = Number(document.getElementById("beb-precio").value || 0);
+  if (!nombre) return;
+  await api("bebidas", "POST", { nombre, precio, activa: true });
+  document.getElementById("beb-nombre").value = "";
+  alerta("Bebida agregada");
+  await cargarAdmin();
+}
+
+async function editarBebida(id) {
+  const nombre = document.getElementById(`beb-nom-${id}`).value.trim();
+  const precio = Number(document.getElementById(`beb-pre-${id}`).value || 0);
+  if (!nombre) return;
+  await api(`bebidas?id=eq.${id}`, "PATCH", { nombre, precio });
+  alerta("Bebida actualizada");
+  await cargarAdmin();
+}
+
+async function toggleBebida(id, activa) {
+  await api(`bebidas?id=eq.${id}`, "PATCH", { activa });
+  await cargarAdmin();
+}
+
+async function eliminarBebida(id) {
+  if (!confirm("¿Eliminar esta bebida?")) return;
+  await api(`bebidas?id=eq.${id}`, "DELETE");
+  alerta("Bebida eliminada");
+  await cargarAdmin();
 }
 
 async function guardarDia(dia) {
@@ -593,17 +723,10 @@ async function guardarDia(dia) {
     updated_at: new Date().toISOString()
   };
   const existe = semana.some(x => Number(x.dia_semana) === dia);
-  try {
-    if (existe) {
-      await api(`menu_semanal?dia_semana=eq.${dia}`, "PATCH", payload);
-    } else {
-      await api("menu_semanal", "POST", payload);
-    }
-    alerta(`Menú del ${DIAS[dia]} guardado`);
-    await cargarAdmin();
-  } catch (e) {
-    alerta("Revisa que la tabla menu_semanal tenga la columna 'activo' (boolean): " + e.message, "err");
-  }
+  if (existe) await api(`menu_semanal?dia_semana=eq.${dia}`, "PATCH", payload);
+  else await api("menu_semanal", "POST", payload);
+  alerta(`Menú del ${DIAS[dia]} guardado`);
+  await cargarAdmin();
 }
 
 async function cargarDiaAHoy(dia) {
@@ -672,6 +795,15 @@ async function eliminarZona(id) {
   }
 }
 
+function abrirWa(tel, texto) {
+  const limpio = String(tel || "").replace(/\D/g, "");
+  const full = limpio.startsWith("58") ? limpio : (limpio.startsWith("0") ? "58" + limpio.slice(1) : limpio);
+  const url = full
+    ? `https://wa.me/${full}?text=${encodeURIComponent(texto)}`
+    : `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  window.open(url, "_blank");
+}
+
 async function cargarPedidos() {
   const filtro = document.getElementById("filtro-estado").value;
   const q = filtro ? `pedidos?estado=eq.${filtro}&order=id.desc` : "pedidos?order=id.desc";
@@ -679,7 +811,8 @@ async function cargarPedidos() {
   const entregas = await api("entregas?order=id.asc");
 
   document.getElementById("tabla-pedidos").innerHTML = pedidos.map(p => {
-    const textoWa = encodeURIComponent(`Hola ${p.cliente_nombre}, tu orden ${p.codigo} (${p.cantidad_total}x ${p.plato}) está EN PROCESO.`);
+    const msgProceso = `Hola ${p.cliente_nombre}, tu orden ${p.codigo} (${p.cantidad_total}x ${p.plato}) está EN PROCESO.`;
+    const msgEntrega = `Hola ${p.cliente_nombre}, confirmamos la ENTREGA de tu orden ${p.codigo}. ¡Gracias por preferir Vianda!`;
     return `
       <tr>
         <td><strong>${p.codigo}</strong></td>
@@ -688,9 +821,9 @@ async function cargarPedidos() {
         <td>$${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)}</td>
         <td>${p.referencia_pago || "-"}</td>
         <td><span class="badge ${p.estado}">${p.estado}</span></td>
-        <td>
-          <button class="btn ok" style="padding:5px 8px;font-size:.8rem;" onclick="checkBanco(${p.id})">Check banco</button>
-          <a class="btn sec" style="padding:5px 8px;font-size:.8rem;text-decoration:none;" target="_blank" href="https://wa.me/?text=${textoWa}">WA</a>
+        <td style="white-space:nowrap;display:flex;gap:5px;flex-wrap:wrap;">
+          <button class="btn ok" style="padding:5px 8px;font-size:.78rem;" onclick="checkBanco(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgProceso.replace(/'/g,"")}')">Check + WA</button>
+          <button class="btn sec" style="padding:5px 8px;font-size:.78rem;" onclick="confirmarEntrega(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgEntrega.replace(/'/g,"")}')">Entregado + WA</button>
         </td>
       </tr>
     `;
@@ -702,7 +835,7 @@ async function cargarPedidos() {
       <div class="comanda">
         <div style="display:flex;justify-content:space-between;"><strong>${p.codigo}</strong><span>${p.estado}</span></div>
         <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
-        <div><strong>Plato:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref (6):</strong> ${p.referencia_pago || "-"}</div>
+        <div><strong>Detalle:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref (6):</strong> ${p.referencia_pago || "-"}</div>
         <ul style="margin:6px 0 0 18px;">
           ${subs.map(s => `<li><strong>${s.cantidad}x</strong> — ${s.zona_nombre} ($${Number(s.precio_delivery).toFixed(2)}) — ${s.direccion || "Pickup"} ${s.referencia ? `(${s.referencia})` : ""}</li>`).join("")}
         </ul>
@@ -711,9 +844,17 @@ async function cargarPedidos() {
   }).join("");
 }
 
-async function checkBanco(id) {
+async function checkBanco(id, tel, msg) {
   await api(`pedidos?id=eq.${id}`, "PATCH", { estado: "EN_PROCESO" });
-  alerta("Pago verificado: orden marcada como EN PROCESO");
+  alerta("Pago verificado: EN_PROCESO");
+  abrirWa(tel, msg);
+  await cargarPedidos();
+}
+
+async function confirmarEntrega(id, tel, msg) {
+  await api(`pedidos?id=eq.${id}`, "PATCH", { estado: "ENTREGADO" });
+  alerta("Entrega confirmada: ENTREGADO");
+  abrirWa(tel, msg);
   await cargarPedidos();
 }
 
