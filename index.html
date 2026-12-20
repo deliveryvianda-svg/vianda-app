@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vianda — Pedidos y Comandas</title>
+  <style>
+    :root { --bg:#f7f5f2; --card:#fff; --ink:#1f2421; --muted:#5f6963; --brand:#b8332a; --ok:#1e7e46; --warn:#b26a00; --line:#e3ddd5; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--brand); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    header h1 { margin:0; font-size:1.15rem; }
+    .tabs button { border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; background:rgba(255,255,255,.18); color:#fff; }
+    .tabs button.active { background:#fff; color:var(--brand); }
+    main { max-width:980px; margin:18px auto; padding:0 14px 40px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    label { display:block; font-size:.82rem; color:var(--muted); margin-bottom:4px; font-weight:600; }
+    input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; background:#fff; }
+    textarea { min-height:78px; }
+    .btn { border:0; border-radius:8px; padding:10px 14px; font-weight:700; cursor:pointer; background:var(--brand); color:#fff; }
+    .btn.sec { background:#ece7e0; color:var(--ink); }
+    .btn.ok { background:var(--ok); color:#fff; }
+    .entrega-box { border:1px dashed var(--line); border-radius:10px; padding:10px; margin-bottom:10px; background:#fcfbf9; }
+    .totales { background:#faf7f2; border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; }
+    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:.75rem; font-weight:700; }
+    .PENDIENTE_PAGO { background:#fff3cd; color:var(--warn); }
+    .EN_PROCESO { background:#d4edda; color:var(--ok); }
+    .DESPACHADO { background:#e2e8f0; color:#334155; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { border-bottom:1px solid var(--line); padding:8px; text-align:left; vertical-align:top; }
+    .comanda { border:1px solid #000; border-radius:8px; padding:12px; margin-bottom:12px; background:#fff; }
+    .msg { padding:10px 12px; border-radius:8px; margin-bottom:12px; font-weight:600; }
+    .msg.ok { background:#e6f4ea; color:var(--ok); }
+    .msg.err { background:#fdecea; color:var(--brand); }
+    @media print {
+      header, .no-print { display:none !important; }
+      body { background:#fff; }
+      .card { border:0; padding:0; }
+      .comanda { page-break-inside:avoid; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Vianda</h1>
+    <small id="status-horario">Cargando horario...</small>
+  </div>
+  <div class="tabs no-print">
+    <button id="tab-cliente" class="active" onclick="cambiarVista('cliente')">Pedir</button>
+    <button id="tab-admin" onclick="cambiarVista('admin')">Admin / Comandas</button>
+  </div>
+</header>
+
+<main>
+  <div id="alerta"></div>
+
+  <!-- VISTA CLIENTE -->
+  <section id="vista-cliente" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h2 id="plato-titulo" style="margin:0;">Menú del día</h2>
+        <div id="plato-precios" style="color:var(--muted);margin-top:4px;"></div>
+      </div>
+      <div style="width:180px;">
+        <label>Buscar orden (#VD-...)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="buscar-codigo" placeholder="VD-001" />
+          <button class="btn sec" onclick="buscarOrden()">Ver</button>
+        </div>
+      </div>
+    </div>
+    <div id="orden-consultada" style="margin-top:10px;"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0;">
+
+    <div id="form-pedido">
+      <div class="row">
+        <div><label>Nombre y apellido</label><input id="cli-nombre" required /></div>
+        <div><label>Teléfono / WhatsApp</label><input id="cli-tel" required placeholder="0412..." /></div>
+      </div>
+
+      <h3 style="margin:14px 0 8px;">Entregas (puedes agregar varias direcciones o Pickup $0)</h3>
+      <div id="lista-entregas"></div>
+      <button type="button" class="btn sec no-print" onclick="agregarEntrega()">+ Agregar otra dirección / zona</button>
+
+      <div class="totales" id="resumen-totales"></div>
+
+      <div class="row">
+        <div><label>Referencia de pago (opcional al pedir, puedes enviarla luego)</label><input id="cli-ref" placeholder="Ej. 004912" /></div>
+      </div>
+      <br>
+      <button type="button" class="btn" onclick="enviarPedido()">Confirmar pedido y ver datos bancarios</button>
+    </div>
+
+    <div id="confirmacion-pago" class="card" style="display:none;background:#faf7f2;"></div>
+  </section>
+
+  <!-- VISTA ADMIN -->
+  <section id="vista-admin" style="display:none;">
+    <div id="admin-lock" class="card no-print">
+      <h3>Acceso Admin</h3>
+      <div class="row" style="max-width:340px;">
+        <div><label>PIN de caja</label><input id="admin-pin" type="password" placeholder="Ej. 1234" /></div>
+        <div style="align-self:end;"><button class="btn" onclick="entrarAdmin()">Entrar</button></div>
+      </div>
+      <small style="color:var(--muted);">PIN por defecto del MVP: <code>vianda2026</code> (cámbialo luego en el código).</small>
+    </div>
+
+    <div id="admin-panel" style="display:none;">
+      <div class="card no-print">
+        <h3>Configuración del día</h3>
+        <div class="row">
+          <div><label>Plato único del día</label><input id="cfg-plato" /></div>
+          <div><label>Precio plato ($)</label><input id="cfg-precio" type="number" step="0.01" /></div>
+          <div><label>Tasa BCV (Bs. / $)</label><input id="cfg-bcv" type="number" step="0.0001" /></div>
+          <div><label>Corte (HH:MM)</label><input id="cfg-corte" placeholder="11:30" /></div>
+          <div><label>Cierre (HH:MM)</label><input id="cfg-cierre" placeholder="18:00" /></div>
+          <div><label>Estado</label>
+            <select id="cfg-activo">
+              <option value="true">Abierto</option>
+              <option value="false">Cerrado manual</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px;">
+          <label>Coordenadas bancarias (Pago Móvil / Transferencia / Zelle)</label>
+          <textarea id="cfg-banco"></textarea>
+        </div>
+        <br>
+        <button class="btn ok" onclick="guardarConfig()">Guardar configuración</button>
+      </div>
+
+      <div class="card no-print">
+        <h3>Zonas de delivery y Pickup ($0)</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <div><label>Nombre zona</label><input id="zona-nombre" placeholder="Ej. El Rosal" /></div>
+          <div><label>Tarifa ($)</label><input id="zona-precio" type="number" step="0.01" value="0" /></div>
+          <div style="align-self:end;"><button class="btn" onclick="agregarZona()">Agregar zona</button></div>
+        </div>
+        <table>
+          <thead><tr><th>Zona</th><th>Tarifa ($)</th><th>Activa</th><th>Acción</th></tr></thead>
+          <tbody id="tabla-zonas"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;">Pedidos y Check Bancario</h3>
+          <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="filtro-estado" onchange="cargarPedidos()">
+              <option value="">Todos</option>
+              <option value="PENDIENTE_PAGO">Pendiente pago</option>
+              <option value="EN_PROCESO">En proceso</option>
+              <option value="DESPACHADO">Despachado</option>
+            </select>
+            <button class="btn sec" onclick="cargarPedidos()">Actualizar</button>
+            <button class="btn" onclick="window.print()">Imprimir comandas</button>
+          </div>
+        </div>
+        <br>
+        <div class="no-print" style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Cliente</th><th>Cant.</th><th>Total</th><th>Ref</th><th>Estado</th><th>Check / WhatsApp</th></tr>
+            </thead>
+            <tbody id="tabla-pedidos"></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:20px;">Comandas para imprimir</h3>
+        <div id="comandas-imprimibles"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://voesdondvglzkwnnumyc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ZMvl_DBLrDyMk-hRj3A9vg_5ThDBRaE";
+const ADMIN_PIN = "vianda2026";
+
+let config = null;
+let zonas = [];
+let adminAutorizado = false;
+
+const headers = {
+  "apikey": SUPABASE_KEY,
+  "Authorization": "Bearer " + SUPABASE_KEY,
+  "Content-Type": "application/json",
+  "Prefer": "return=representation"
+};
+
+function alerta(texto, tipo="ok") {
+  const el = document.getElementById("alerta");
+  el.innerHTML = `<div class="msg ${tipo}">${texto}</div>`;
+  setTimeout(() => { el.innerHTML = ""; }, 4500);
+}
+
+function fmtBs(usd) {
+  const tasa = Number(config?.tasa_bcv || 0);
+  if (!tasa) return "";
+  return ` / Bs. ${(Number(usd) * tasa).toFixed(2)}`;
+}
+
+function estadoHorario() {
+  if (!config) return { abierto: false, texto: "" };
+  const ahora = new Date();
+  const hhmm = `${String(ahora.getHours()).padStart(2,"0")}:${String(ahora.getMinutes()).padStart(2,"0")}`;
+  const corte = config.hora_corte || "11:30";
+  const cierre = config.hora_cierre || "18:00";
+  if (!config.activo || hhmm > cierre) {
+    return { abierto: false, texto: `Cerrado (cierre ${cierre})` };
+  }
+  if (hhmm > corte) {
+    return { abierto: true, texto: `Corte ${corte} pasado — Pre-orden / sujeto a cupo (cierra ${cierre})` };
+  }
+  return { abierto: true, texto: `Abierto hasta las ${corte} (cierre ${cierre})` };
+}
+
+async function api(path, method="GET", body=null) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : null
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function init() {
+  try {
+    const cfgRows = await api("config_diaria?id=eq.1");
+    config = cfgRows[0];
+    zonas = await api("zonas?order=id.asc");
+
+    document.getElementById("status-horario").textContent = estadoHorario().texto;
+    document.getElementById("plato-titulo").textContent = `${config.plato_del_dia} — $${Number(config.precio_plato).toFixed(2)}`;
+    document.getElementById("plato-precios").textContent = config.tasa_bcv
+      ? `Tasa BCV referencial: Bs. ${Number(config.tasa_bcv).toFixed(4)} por $`
+      : "Configura la tasa BCV en Admin para mostrar Bs.";
+
+    if (document.getElementById("lista-entregas").children.length === 0) {
+      agregarEntrega();
+    }
+    calcularTotales();
+  } catch (e) {
+    alerta("Error conectando con Supabase: " + e.message, "err");
+  }
+}
+
+function cambiarVista(vista) {
+  document.getElementById("vista-cliente").style.display = vista === "cliente" ? "block" : "none";
+  document.getElementById("vista-admin").style.display = vista === "admin" ? "block" : "none";
+  document.getElementById("tab-cliente").classList.toggle("active", vista === "cliente");
+  document.getElementById("tab-admin").classList.toggle("active", vista === "admin");
+}
+
+function agregarEntrega() {
+  const zonasActivas = zonas.filter(z => z.activa);
+  const opciones = zonasActivas.map(z =>
+    `<option value="${z.id}" data-precio="${z.precio_delivery}" data-nombre="${z.nombre}">${z.nombre} ($${Number(z.precio_delivery).toFixed(2)})</option>`
+  ).join("");
+
+  const div = document.createElement("div");
+  div.className = "entrega-box";
+  div.innerHTML = `
+    <div class="row">
+      <div><label>Cantidad</label><input type="number" min="1" value="1" class="ent-cant" onchange="calcularTotales()" /></div>
+      <div><label>Zona / Pickup</label><select class="ent-zona" onchange="calcularTotales()">${opciones}</select></div>
+      <div><label>Dirección (si es delivery)</label><input class="ent-dir" placeholder="Ej. CCCT Torre X, piso Y" /></div>
+      <div><label>Referencia</label><input class="ent-ref" placeholder="Lobby / puerta" /></div>
+    </div>
+    <div style="margin-top:6px;text-align:right;">
+      <button type="button" class="btn sec" style="padding:4px 9px;font-size:.8rem;" onclick="this.parentElement.parentElement.remove();calcularTotales()">Quitar</button>
+    </div>
+  `;
+  document.getElementById("lista-entregas").appendChild(div);
+  calcularTotales();
+}
+
+function leerEntregas() {
+  return [...document.querySelectorAll(".entrega-box")].map(box => {
+    const sel = box.querySelector(".ent-zona");
+    const opt = sel.options[sel.selectedIndex];
+    return {
+      cantidad: Math.max(1, parseInt(box.querySelector(".ent-cant").value || "1", 10)),
+      zona_nombre: opt ? opt.dataset.nombre : "Pickup ($0)",
+      precio_delivery: opt ? Number(opt.dataset.precio) : 0,
+      direccion: box.querySelector(".ent-dir").value.trim(),
+      referencia: box.querySelector(".ent-ref").value.trim()
+    };
+  });
+}
+
+function calcularTotales() {
+  if (!config) return;
+  const entregas = leerEntregas();
+  const cantTotal = entregas.reduce((a, b) => a + b.cantidad, 0);
+  const subComida = cantTotal * Number(config.precio_plato);
+  const totDelivery = entregas.reduce((a, b) => a + b.precio_delivery, 0);
+  const total = subComida + totDelivery;
+
+  document.getElementById("resumen-totales").innerHTML = `
+    <div><strong>Cantidad total:</strong> ${cantTotal} × ${config.plato_del_dia}</div>
+    <div><strong>Subtotal comida:</strong> $${subComida.toFixed(2)}${fmtBs(subComida)}</div>
+    <div><strong>Delivery / Pickup:</strong> $${totDelivery.toFixed(2)}${fmtBs(totDelivery)}</div>
+    <div style="font-size:1.1rem;margin-top:4px;"><strong>Total a pagar: $${total.toFixed(2)}${fmtBs(total)}</strong></div>
+  `;
+  return { entregas, cantTotal, subComida, totDelivery, total };
+}
+
+async function enviarPedido() {
+  const nombre = document.getElementById("cli-nombre").value.trim();
+  const tel = document.getElementById("cli-tel").value.trim();
+  const ref = document.getElementById("cli-ref").value.trim();
+  const { entregas, cantTotal, subComida, totDelivery, total } = calcularTotales();
+
+  if (!nombre || !tel || entregas.length === 0) {
+    return alerta("Completa nombre, teléfono y al menos una entrega.", "err");
+  }
+
+  const codigo = "VD-" + String(Math.floor(100 + Math.random() * 900)) + "-" + Date.now().toString().slice(-3);
+
+  try {
+    const [pedido] = await api("pedidos", "POST", {
+      codigo,
+      cliente_nombre: nombre,
+      cliente_telefono: tel,
+      plato: config.plato_del_dia,
+      precio_unitario: config.precio_plato,
+      cantidad_total: cantTotal,
+      subtotal_comida: subComida,
+      total_delivery: totDelivery,
+      total_pagar: total,
+      referencia_pago: ref || null,
+      estado: "PENDIENTE_PAGO"
+    });
+
+    await api("entregas", "POST", entregas.map(e => ({ ...e, pedido_id: pedido.id })));
+
+    document.getElementById("form-pedido").style.display = "none";
+    const conf = document.getElementById("confirmacion-pago");
+    conf.style.display = "block";
+    conf.innerHTML = `
+      <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
+      <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
+      <p><strong>Coordenadas bancarias:</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
+      <p>Estado actual: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span>. Cuando el banco confirme, pasará a <strong>EN PROCESO</strong>.</p>
+      <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
+    `;
+  } catch (e) {
+    alerta("No se pudo guardar el pedido: " + e.message, "err");
+  }
+}
+
+async function buscarOrden() {
+  const cod = document.getElementById("buscar-codigo").value.trim().toUpperCase();
+  if (!cod) return;
+  const rows = await api(`pedidos?codigo=eq.${encodeURIComponent(cod)}`);
+  const box = document.getElementById("orden-consultada");
+  if (!rows.length) {
+    box.innerHTML = `<div class="msg err">No se encontró ${cod}</div>`;
+    return;
+  }
+  const p = rows[0];
+  const msgEstado = p.estado === "EN_PROCESO" ? "Tu orden está en proceso." : p.estado;
+  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${msgEstado}</span></div>`;
+}
+
+function entrarAdmin() {
+  if (document.getElementById("admin-pin").value === ADMIN_PIN) {
+    adminAutorizado = true;
+    document.getElementById("admin-lock").style.display = "none";
+    document.getElementById("admin-panel").style.display = "block";
+    cargarAdmin();
+  } else {
+    alerta("PIN incorrecto", "err");
+  }
+}
+
+async function cargarAdmin() {
+  await init();
+  document.getElementById("cfg-plato").value = config.plato_del_dia;
+  document.getElementById("cfg-precio").value = config.precio_plato;
+  document.getElementById("cfg-bcv").value = config.tasa_bcv || 0;
+  document.getElementById("cfg-corte").value = config.hora_corte || "11:30";
+  document.getElementById("cfg-cierre").value = config.hora_cierre || "18:00";
+  document.getElementById("cfg-activo").value = String(config.activo);
+  document.getElementById("cfg-banco").value = config.datos_bancarios || "";
+
+  document.getElementById("tabla-zonas").innerHTML = zonas.map(z => `
+    <tr>
+      <td>${z.nombre}</td>
+      <td>$${Number(z.precio_delivery).toFixed(2)}</td>
+      <td>${z.activa ? "Sí" : "No"}</td>
+      <td><button class="btn sec" onclick="toggleZona(${z.id}, ${!z.activa})">${z.activa ? "Desactivar" : "Activar"}</button></td>
+    </tr>
+  `).join("");
+
+  await cargarPedidos();
+}
+
+async function guardarConfig() {
+  await api("config_diaria?id=eq.1", "PATCH", {
+    plato_del_dia: document.getElementById("cfg-plato").value.trim(),
+    precio_plato: Number(document.getElementById("cfg-precio").value || 0),
+    tasa_bcv: Number(document.getElementById("cfg-bcv").value || 0),
+    hora_corte: document.getElementById("cfg-corte").value.trim(),
+    hora_cierre: document.getElementById("cfg-cierre").value.trim(),
+    activo: document.getElementById("cfg-activo").value === "true",
+    datos_bancarios: document.getElementById("cfg-banco").value
+  });
+  alerta("Configuración guardada");
+  await init();
+}
+
+async function agregarZona() {
+  const nombre = document.getElementById("zona-nombre").value.trim();
+  const precio = Number(document.getElementById("zona-precio").value || 0);
+  if (!nombre) return;
+  await api("zonas", "POST", { nombre, precio_delivery: precio, activa: true });
+  document.getElementById("zona-nombre").value = "";
+  alerta("Zona agregada");
+  await cargarAdmin();
+}
+
+async function toggleZona(id, activa) {
+  await api(`zonas?id=eq.${id}`, "PATCH", { activa });
+  await cargarAdmin();
+}
+
+async function cargarPedidos() {
+  const filtro = document.getElementById("filtro-estado").value;
+  const q = filtro ? `pedidos?estado=eq.${filtro}&order=id.desc` : "pedidos?order=id.desc";
+  const pedidos = await api(q);
+  const entregas = await api("entregas?order=id.asc");
+
+  document.getElementById("tabla-pedidos").innerHTML = pedidos.map(p => {
+    const textoWa = encodeURIComponent(`Hola ${p.cliente_nombre}, tu orden ${p.codigo} (${p.cantidad_total}x ${p.plato}) está EN PROCESO.`);
+    return `
+      <tr>
+        <td><strong>${p.codigo}</strong></td>
+        <td>${p.cliente_nombre}<br><small>${p.cliente_telefono}</small></td>
+        <td>${p.cantidad_total}</td>
+        <td>$${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)}</td>
+        <td>${p.referencia_pago || "-"}</td>
+        <td><span class="badge ${p.estado}">${p.estado}</span></td>
+        <td>
+          <button class="btn ok" style="padding:5px 8px;font-size:.8rem;" onclick="checkBanco(${p.id})">Check banco</button>
+          <a class="btn sec" style="padding:5px 8px;font-size:.8rem;text-decoration:none;" target="_blank" href="https://wa.me/?text=${textoWa}">WA</a>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  document.getElementById("comandas-imprimibles").innerHTML = pedidos.map(p => {
+    const subs = entregas.filter(e => e.pedido_id === p.id);
+    return `
+      <div class="comanda">
+        <div style="display:flex;justify-content:space-between;">
+          <strong>${p.codigo}</strong>
+          <span>${p.estado}</span>
+        </div>
+        <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
+        <div><strong>Plato:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref:</strong> ${p.referencia_pago || "-"}</div>
+        <ul style="margin:6px 0 0 18px;">
+          ${subs.map(s => `<li><strong>${s.cantidad}x</strong> — ${s.zona_nombre} ($${Number(s.precio_delivery).toFixed(2)}) — ${s.direccion || "Pickup"} ${s.referencia ? `(${s.referencia})` : ""}</li>`).join("")}
+        </ul>
+      </div>
+    `;
+  }).join("");
+}
+
+async function checkBanco(id) {
+  await api(`pedidos?id=eq.${id}`, "PATCH", { estado: "EN_PROCESO" });
+  alerta("Pago verificado: orden marcada como EN PROCESO");
+  await cargarPedidos();
+}
+
+init();
+</script>
+</body>
+</html>
