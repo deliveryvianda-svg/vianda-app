@@ -371,6 +371,7 @@ const headers = {
 function alerta(texto, tipo="ok") {
   const el = document.getElementById("alerta");
   el.innerHTML = `<div class="msg ${tipo}">${texto}</div>`;
+  window.scrollTo({ top: 0, behavior: "smooth" });
   setTimeout(() => { el.innerHTML = ""; }, 5000);
 }
 
@@ -732,7 +733,10 @@ async function enviarPedido() {
       });
       if (!ok) {
         await init();
-        return alerta("Este plato acaba de agotarse o no tiene cupo suficiente.", "err");
+        const msg = "No hay disponibilidad suficiente para esa cantidad. Intenta con menos unidades.";
+        alerta(msg, "err");
+        alert(msg);
+        return;
       }
       stockDescontado = true;
     }
