@@ -9,7 +9,6 @@
     :root { --bg:#f7f5f2; --card:#fff; --ink:#1f2421; --muted:#5f6963; --brand:#b8332a; --ok:#1e7e46; --warn:#b26a00; --line:#e3ddd5; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); position:relative; }
-    /* Marca de agua sutil detrás de toda la página */
     body::before {
       content:"";
       position:fixed;
@@ -97,7 +96,6 @@
       </div>
     </div>
 
-    <!-- MENÚ SEMANAL: SOLO DÍAS ACTIVOS -->
     <div id="bloque-semana" style="margin-top:14px;">
       <strong>Programación semanal activa (días sin servicio no se muestran)</strong>
       <div id="semana-cliente" class="semana-grid"></div>
@@ -149,13 +147,16 @@
     <div id="admin-lock" class="card no-print">
       <h3>Acceso Admin</h3>
       <div class="row" style="max-width:340px;">
-        <div><label>PIN de caja</label><input id="admin-pin" type="password" placeholder="PIN" /></div>
+        <div><label>Clave de acceso</label><input id="admin-pin" type="password" autocomplete="current-password" placeholder="Ingresa tu clave" /></div>
         <div style="align-self:end;"><button class="btn" onclick="entrarAdmin()">Entrar</button></div>
       </div>
-      <small style="color:var(--muted);">PIN por defecto del MVP: <code>vianda2026</code></small>
     </div>
 
     <div id="admin-panel" style="display:none;">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:10px;" class="no-print">
+        <button class="btn sec" onclick="salirAdmin()">Cerrar sesión Admin</button>
+      </div>
+
       <div class="card no-print">
         <h3>Configuración del día</h3>
         <div class="row">
@@ -280,7 +281,6 @@
 <script>
 const SUPABASE_URL = "https://voesdondvglzkwnnumyc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ZMvl_DBLrDyMk-hRj3A9vg_5ThDBRaE";
-const ADMIN_PIN = "vianda2026";
 const DIAS = { 1:"Lunes", 2:"Martes", 3:"Miércoles", 4:"Jueves", 5:"Viernes", 6:"Sábado", 7:"Domingo" };
 
 let config = null;
@@ -289,6 +289,9 @@ let semana = [];
 let bebidas = [];
 let platoActivo = { nombre:"", descripcion:"", precio:0, etiqueta:"Hoy", dia:0 };
 let adminRefreshTimer = null;
+let adminAutenticado = false;
+let intentosFallidos = 0;
+let bloqueadoHasta = 0;
 
 const headers = {
   "apikey": SUPABASE_KEY,
@@ -495,7 +498,7 @@ function iniciarAutoRefreshAdmin() {
   adminRefreshTimer = setInterval(async () => {
     const adminVisible = document.getElementById("vista-admin").style.display !== "none";
     const panelVisible = document.getElementById("admin-panel").style.display !== "none";
-    if (!adminVisible || !panelVisible || document.hidden) return;
+    if (!adminVisible || !panelVisible || !adminAutenticado || document.hidden) return;
     try {
       await cargarPedidos();
     } catch (_) {}
@@ -516,8 +519,16 @@ function cambiarVista(vista) {
   document.getElementById("tab-admin").classList.toggle("active", vista === "admin");
 
   const panelVisible = document.getElementById("admin-panel").style.display !== "none";
-  if (vista === "admin" && panelVisible) iniciarAutoRefreshAdmin();
+  if (vista === "admin" && panelVisible && adminAutenticado) iniciarAutoRefreshAdmin();
   else detenerAutoRefreshAdmin();
+}
+
+function salirAdmin() {
+  adminAutenticado = false;
+  detenerAutoRefreshAdmin();
+  document.getElementById("admin-pin").value = "";
+  document.getElementById("admin-panel").style.display = "none";
+  document.getElementById("admin-lock").style.display = "block";
 }
 
 function agregarEntrega() {
@@ -638,13 +649,42 @@ async function enviarPedido() {
 }
 
 async function entrarAdmin() {
-  if (document.getElementById("admin-pin").value === ADMIN_PIN) {
-    document.getElementById("admin-lock").style.display = "none";
-    document.getElementById("admin-panel").style.display = "block";
-    await cargarAdmin();
-    iniciarAutoRefreshAdmin();
-  } else {
-    alerta("PIN incorrecto", "err");
+  const ahora = Date.now();
+  if (ahora < bloqueadoHasta) {
+    const seg = Math.ceil((bloqueadoHasta - ahora) / 1000);
+    return alerta(`Demasiados intentos. Espera ${seg}s.`, "err");
+  }
+
+  const pinInput = document.getElementById("admin-pin").value.trim();
+  if (!pinInput) return alerta("Ingresa la clave de acceso.", "err");
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/verificar_pin_admin`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ pin_input: pinInput })
+    });
+    if (!res.ok) throw new Error("RPC no disponible");
+    const valido = await res.json();
+
+    if (valido === true) {
+      intentosFallidos = 0;
+      adminAutenticado = true;
+      document.getElementById("admin-pin").value = "";
+      document.getElementById("admin-lock").style.display = "none";
+      document.getElementById("admin-panel").style.display = "block";
+      await cargarAdmin();
+      iniciarAutoRefreshAdmin();
+    } else {
+      intentosFallidos += 1;
+      if (intentosFallidos >= 5) {
+        bloqueadoHasta = Date.now() + 60000;
+        intentosFallidos = 0;
+      }
+      alerta("Clave incorrecta.", "err");
+    }
+  } catch (_) {
+    alerta("Configura primero la función RPC verificar_pin_admin en Supabase.", "err");
   }
 }
 
@@ -663,6 +703,7 @@ function filaZonaHtml(z) {
 }
 
 async function cargarAdmin() {
+  if (!adminAutenticado) return;
   await init();
   document.getElementById("cfg-plato").value = config.plato_del_dia;
   document.getElementById("cfg-precio").value = config.precio_plato;
