@@ -237,9 +237,12 @@
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <h3 style="margin:0;">Pedidos, Check Bancario y Entrega</h3>
-          <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
-            <select id="filtro-estado" onchange="cargarPedidos()">
+          <div>
+            <h3 style="margin:0;">Pedidos, Check Bancario y Entrega</h3>
+            <small id="admin-sync-status" class="no-print" style="color:var(--muted);">Auto-refresh: cada 1 min</small>
+          </div>
+          <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="filtro-estado" onchange="cargarPedidos()" style="width:auto;">
               <option value="">Todos (activos)</option>
               <option value="PENDIENTE_PAGO">Pendiente pago</option>
               <option value="EN_PROCESO">En proceso</option>
@@ -285,6 +288,7 @@ let zonas = [];
 let semana = [];
 let bebidas = [];
 let platoActivo = { nombre:"", descripcion:"", precio:0, etiqueta:"Hoy", dia:0 };
+let adminRefreshTimer = null;
 
 const headers = {
   "apikey": SUPABASE_KEY,
@@ -486,11 +490,34 @@ function refrescarSelectsEntregas() {
   });
 }
 
+function iniciarAutoRefreshAdmin() {
+  detenerAutoRefreshAdmin();
+  adminRefreshTimer = setInterval(async () => {
+    const adminVisible = document.getElementById("vista-admin").style.display !== "none";
+    const panelVisible = document.getElementById("admin-panel").style.display !== "none";
+    if (!adminVisible || !panelVisible || document.hidden) return;
+    try {
+      await cargarPedidos();
+    } catch (_) {}
+  }, 60000);
+}
+
+function detenerAutoRefreshAdmin() {
+  if (adminRefreshTimer) {
+    clearInterval(adminRefreshTimer);
+    adminRefreshTimer = null;
+  }
+}
+
 function cambiarVista(vista) {
   document.getElementById("vista-cliente").style.display = vista === "cliente" ? "block" : "none";
   document.getElementById("vista-admin").style.display = vista === "admin" ? "block" : "none";
   document.getElementById("tab-cliente").classList.toggle("active", vista === "cliente");
   document.getElementById("tab-admin").classList.toggle("active", vista === "admin");
+
+  const panelVisible = document.getElementById("admin-panel").style.display !== "none";
+  if (vista === "admin" && panelVisible) iniciarAutoRefreshAdmin();
+  else detenerAutoRefreshAdmin();
 }
 
 function agregarEntrega() {
@@ -610,11 +637,12 @@ async function enviarPedido() {
   }
 }
 
-function entrarAdmin() {
+async function entrarAdmin() {
   if (document.getElementById("admin-pin").value === ADMIN_PIN) {
     document.getElementById("admin-lock").style.display = "none";
     document.getElementById("admin-panel").style.display = "block";
-    cargarAdmin();
+    await cargarAdmin();
+    iniciarAutoRefreshAdmin();
   } else {
     alerta("PIN incorrecto", "err");
   }
@@ -810,45 +838,55 @@ function abrirWa(tel, texto) {
 }
 
 async function cargarPedidos() {
-  const filtro = document.getElementById("filtro-estado").value;
-  const q = filtro ? `pedidos?estado=eq.${filtro}&order=id.desc` : "pedidos?order=id.desc";
-  const pedidos = await api(q);
-  const entregas = await api("entregas?order=id.asc");
+  try {
+    const filtro = document.getElementById("filtro-estado").value;
+    const q = filtro ? `pedidos?estado=eq.${filtro}&order=id.desc` : "pedidos?order=id.desc";
+    const pedidos = await api(q);
+    const entregas = await api("entregas?order=id.asc");
 
-  document.getElementById("tabla-pedidos").innerHTML = pedidos.map(p => {
-    const msgProceso = `Hola ${p.cliente_nombre}, tu orden ${p.codigo} (${p.cantidad_total}x ${p.plato}) está EN PROCESO.`;
-    const msgEntrega = `Hola ${p.cliente_nombre}, confirmamos la ENTREGA de tu orden ${p.codigo}. ¡Gracias por preferir Vianda!`;
-    return `
-      <tr>
-        <td><strong>${p.codigo}</strong></td>
-        <td>${p.cliente_nombre}<br><small>${p.cliente_telefono}</small></td>
-        <td>${p.cantidad_total}</td>
-        <td>$${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)}</td>
-        <td>${p.referencia_pago || "-"}</td>
-        <td><span class="badge ${p.estado}">${p.estado}</span></td>
-        <td style="white-space:nowrap;display:flex;gap:5px;flex-wrap:wrap;">
-          <button class="btn ok" style="padding:5px 8px;font-size:.78rem;" onclick="checkBanco(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgProceso.replace(/'/g,"")}')">Check + WA</button>
-          <button class="btn sec" style="padding:5px 8px;font-size:.78rem;" onclick="confirmarEntrega(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgEntrega.replace(/'/g,"")}')">Entregado + WA</button>
-        </td>
-      </tr>
-    `;
-  }).join("");
+    document.getElementById("tabla-pedidos").innerHTML = pedidos.map(p => {
+      const msgProceso = `Hola ${p.cliente_nombre}, tu orden ${p.codigo} (${p.cantidad_total}x ${p.plato}) está EN PROCESO.`;
+      const msgEntrega = `Hola ${p.cliente_nombre}, confirmamos la ENTREGA de tu orden ${p.codigo}. ¡Gracias por preferir Vianda!`;
+      return `
+        <tr>
+          <td><strong>${p.codigo}</strong></td>
+          <td>${p.cliente_nombre}<br><small>${p.cliente_telefono}</small></td>
+          <td>${p.cantidad_total}</td>
+          <td>$${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)}</td>
+          <td>${p.referencia_pago || "-"}</td>
+          <td><span class="badge ${p.estado}">${p.estado}</span></td>
+          <td style="white-space:nowrap;display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="btn ok" style="padding:5px 8px;font-size:.78rem;" onclick="checkBanco(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgProceso.replace(/'/g,"")}')">Check + WA</button>
+            <button class="btn sec" style="padding:5px 8px;font-size:.78rem;" onclick="confirmarEntrega(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgEntrega.replace(/'/g,"")}')">Entregado + WA</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
 
-  document.getElementById("comandas-imprimibles").innerHTML = pedidos.map(p => {
-    const subs = entregas.filter(e => e.pedido_id === p.id);
-    return `
-      <div class="comanda">
-        <div style="display:flex;justify-content:space-between;"><strong>${p.codigo}</strong><span>${p.estado}</span></div>
-        <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
-        <div><strong>Detalle:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref (6):</strong> ${p.referencia_pago || "-"}</div>
-        <ul style="margin:6px 0 0 18px;">
-          ${subs.map(s => `<li><strong>${s.cantidad}x</strong> — ${s.zona_nombre} ($${Number(s.precio_delivery).toFixed(2)}) — ${s.direccion || "Pickup"} ${s.referencia ? `(${s.referencia})` : ""}</li>`).join("")}
-        </ul>
-      </div>
-    `;
-  }).join("");
+    document.getElementById("comandas-imprimibles").innerHTML = pedidos.map(p => {
+      const subs = entregas.filter(e => e.pedido_id === p.id);
+      return `
+        <div class="comanda">
+          <div style="display:flex;justify-content:space-between;"><strong>${p.codigo}</strong><span>${p.estado}</span></div>
+          <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
+          <div><strong>Detalle:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref (6):</strong> ${p.referencia_pago || "-"}</div>
+          <ul style="margin:6px 0 0 18px;">
+            ${subs.map(s => `<li><strong>${s.cantidad}x</strong> — ${s.zona_nombre} ($${Number(s.precio_delivery).toFixed(2)}) — ${s.direccion || "Pickup"} ${s.referencia ? `(${s.referencia})` : ""}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    }).join("");
 
-  try { await cargarHistorialEntregados(); } catch (_) {}
+    const syncEl = document.getElementById("admin-sync-status");
+    if (syncEl) {
+      syncEl.textContent = `Auto-refresh: cada 1 min · Última sync: ${new Date().toLocaleTimeString()}`;
+    }
+
+    try { await cargarHistorialEntregados(); } catch (_) {}
+  } catch (e) {
+    const syncEl = document.getElementById("admin-sync-status");
+    if (syncEl) syncEl.textContent = `Error al sincronizar (${new Date().toLocaleTimeString()})`;
+  }
 }
 
 async function checkBanco(id, tel, msg) {
