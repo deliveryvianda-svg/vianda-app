@@ -18,7 +18,20 @@
       pointer-events:none;
       z-index:0;
     }
-    header { position:relative; z-index:2; background:var(--brand); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    header {
+      position:sticky;
+      top:0;
+      z-index:20;
+      background:var(--brand);
+      color:#fff;
+      padding:14px 18px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      flex-wrap:wrap;
+      box-shadow:0 2px 8px rgba(0,0,0,.12);
+    }
     .brand-wrap { display:flex; align-items:center; gap:12px; }
     .brand-logo { height:62px; width:auto; border-radius:10px; padding:0; background:transparent; object-fit:contain; }
     header h1 { margin:0; font-size:1.25rem; }
@@ -74,7 +87,7 @@
     <img src="./logo-vianda.png" alt="Logo Vianda" class="brand-logo" onerror="this.style.display='none'" />
     <div>
       <h1>Vianda</h1>
-      <small id="status-horario">Cargando horario...</small>
+      <small id="status-horario">Horario de despacho de 12pm a 7pm</small>
     </div>
   </div>
   <div class="tabs no-print">
@@ -312,17 +325,6 @@ function fmtBs(usd) {
   return ` / Bs. ${(Number(usd) * tasa).toFixed(2)}`;
 }
 
-function estadoHorario() {
-  if (!config) return { abierto: false, texto: "" };
-  const ahora = new Date();
-  const hhmm = `${String(ahora.getHours()).padStart(2,"0")}:${String(ahora.getMinutes()).padStart(2,"0")}`;
-  const corte = config.hora_corte || "11:30";
-  const cierre = config.hora_cierre || "18:00";
-  if (!config.activo || hhmm > cierre) return { abierto: false, texto: `Cerrado (cierre ${cierre})` };
-  if (hhmm > corte) return { abierto: true, texto: `Corte ${corte} pasado — Pre-orden (cierra ${cierre})` };
-  return { abierto: true, texto: `Abierto hasta las ${corte} (cierre ${cierre})` };
-}
-
 async function api(path, method="GET", body=null) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     method,
@@ -464,7 +466,6 @@ async function init() {
     try { semana = await api("menu_semanal?order=dia_semana.asc"); } catch (_) { semana = []; }
     try { bebidas = await api("bebidas?order=nombre.asc"); } catch (_) { bebidas = []; }
 
-    document.getElementById("status-horario").textContent = estadoHorario().texto;
     document.getElementById("banco-cliente").textContent = config.datos_bancarios || "Sin datos bancarios configurados.";
     document.getElementById("plato-precios").textContent = config.tasa_bcv
       ? `Tasa BCV: Bs. ${Number(config.tasa_bcv).toFixed(2)} por $`
