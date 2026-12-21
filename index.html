@@ -256,11 +256,14 @@
           </div>
           <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <select id="filtro-estado" onchange="cargarPedidos()" style="width:auto;">
-              <option value="">Todos (activos)</option>
+              <option value="">Todos (activos + entregados)</option>
               <option value="PENDIENTE_PAGO">Pendiente pago</option>
               <option value="EN_PROCESO">En proceso</option>
+              <option value="ENTREGADO">Entregados</option>
               <option value="DESPACHADO">Despachado</option>
             </select>
+            <input type="date" id="filtro-fecha" onchange="cargarPedidos()" style="width:auto;" title="Filtrar por fecha" />
+            <button class="btn sec" style="padding:8px 10px;" onclick="limpiarFiltrosPedidos()">Limpiar</button>
             <button class="btn sec" onclick="cargarPedidos()">Actualizar</button>
             <button class="btn" onclick="window.print()">Imprimir comandas</button>
           </div>
@@ -268,7 +271,18 @@
         <br>
         <div class="no-print" style="overflow-x:auto;">
           <table>
-            <thead><tr><th>Código</th><th>Cliente</th><th>Cant.</th><th>Total</th><th>Ref (6)</th><th>Estado</th><th>Acciones WhatsApp</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Fecha / Hora</th>
+                <th>Cliente</th>
+                <th>Cant.</th>
+                <th>Total</th>
+                <th>Ref (6)</th>
+                <th>Estado</th>
+                <th>Acciones WhatsApp</th>
+              </tr>
+            </thead>
             <tbody id="tabla-pedidos"></tbody>
           </table>
         </div>
@@ -322,6 +336,25 @@ function fmtBs(usd) {
   const tasa = Number(config?.tasa_bcv || 0);
   if (!tasa) return "";
   return ` / Bs. ${(Number(usd) * tasa).toFixed(2)}`;
+}
+
+function fechaIsoLocal(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function fmtFechaHora(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "-";
+  const fecha = d.toLocaleDateString("es-VE", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const hora = d.toLocaleTimeString("es-VE", { hour:"2-digit", minute:"2-digit" });
+  return `${fecha}<br><small style="color:var(--muted);">${hora}</small>`;
 }
 
 async function api(path, method="GET", body=null) {
@@ -878,37 +911,86 @@ function abrirWa(tel, texto) {
   window.open(url, "_blank");
 }
 
+function limpiarFiltrosPedidos() {
+  document.getElementById("filtro-estado").value = "";
+  document.getElementById("filtro-fecha").value = "";
+  cargarPedidos();
+}
+
 async function cargarPedidos() {
   try {
-    const filtro = document.getElementById("filtro-estado").value;
-    const q = filtro ? `pedidos?estado=eq.${filtro}&order=id.desc` : "pedidos?order=id.desc";
-    const pedidos = await api(q);
-    const entregas = await api("entregas?order=id.asc");
+    const filtroEstado = document.getElementById("filtro-estado").value;
+    const filtroFecha = document.getElementById("filtro-fecha").value;
+    const entregas = await api("entregas?order=id.asc") || [];
 
-    document.getElementById("tabla-pedidos").innerHTML = pedidos.map(p => {
+    let pedidosActivos = [];
+    if (filtroEstado !== "ENTREGADO") {
+      const q = filtroEstado ? `pedidos?estado=eq.${filtroEstado}&order=id.desc` : "pedidos?order=id.desc";
+      pedidosActivos = (await api(q) || []).map(p => ({
+        ...p,
+        fecha_ref: p.created_at || p.updated_at || null,
+        es_historial: false
+      }));
+    }
+
+    let pedidosEntregados = [];
+    if (filtroEstado === "" || filtroEstado === "ENTREGADO") {
+      try {
+        const hist = await api("pedidos_historial?order=entregado_at.desc") || [];
+        pedidosEntregados = hist.map(r => ({
+          id: r.pedido_original_id || r.id,
+          codigo: r.codigo,
+          cliente_nombre: r.cliente_nombre,
+          cliente_telefono: r.cliente_telefono,
+          plato: r.plato,
+          cantidad_total: r.cantidad_total,
+          total_pagar: r.total_pagar,
+          referencia_pago: r.referencia_pago,
+          estado: "ENTREGADO",
+          fecha_ref: r.entregado_at || r.created_at || null,
+          es_historial: true,
+          entregas_json: r.entregas_json || []
+        }));
+      } catch (_) {}
+    }
+
+    let combinados = [...pedidosActivos, ...pedidosEntregados];
+    if (filtroFecha) {
+      combinados = combinados.filter(p => fechaIsoLocal(p.fecha_ref) === filtroFecha);
+    }
+    combinados.sort((a, b) => new Date(b.fecha_ref || 0) - new Date(a.fecha_ref || 0));
+
+    document.getElementById("tabla-pedidos").innerHTML = combinados.map(p => {
       const msgProceso = `Hola ${p.cliente_nombre}, tu orden ${p.codigo} (${p.cantidad_total}x ${p.plato}) está EN PROCESO.`;
       const msgEntrega = `Hola ${p.cliente_nombre}, confirmamos la ENTREGA de tu orden ${p.codigo}. ¡Gracias por preferir Vianda!`;
+      const accionesHtml = p.es_historial
+        ? `<small style="color:var(--muted);">Archivado</small>`
+        : `
+          <button class="btn ok" style="padding:5px 8px;font-size:.78rem;" onclick="checkBanco(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgProceso.replace(/'/g,"")}')">Check + WA</button>
+          <button class="btn sec" style="padding:5px 8px;font-size:.78rem;" onclick="confirmarEntrega(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgEntrega.replace(/'/g,"")}')">Entregado + WA</button>
+        `;
       return `
         <tr>
           <td><strong>${p.codigo}</strong></td>
+          <td style="white-space:nowrap;">${fmtFechaHora(p.fecha_ref)}</td>
           <td>${p.cliente_nombre}<br><small>${p.cliente_telefono}</small></td>
           <td>${p.cantidad_total}</td>
           <td>$${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)}</td>
           <td>${p.referencia_pago || "-"}</td>
           <td><span class="badge ${p.estado}">${p.estado}</span></td>
-          <td style="white-space:nowrap;display:flex;gap:5px;flex-wrap:wrap;">
-            <button class="btn ok" style="padding:5px 8px;font-size:.78rem;" onclick="checkBanco(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgProceso.replace(/'/g,"")}')">Check + WA</button>
-            <button class="btn sec" style="padding:5px 8px;font-size:.78rem;" onclick="confirmarEntrega(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgEntrega.replace(/'/g,"")}')">Entregado + WA</button>
-          </td>
+          <td style="white-space:nowrap;display:flex;gap:5px;flex-wrap:wrap;">${accionesHtml}</td>
         </tr>
       `;
-    }).join("");
+    }).join("") || `<tr><td colspan="8" style="color:var(--muted);">No hay pedidos para ese filtro.</td></tr>`;
 
-    document.getElementById("comandas-imprimibles").innerHTML = pedidos.map(p => {
-      const subs = entregas.filter(e => e.pedido_id === p.id);
+    document.getElementById("comandas-imprimibles").innerHTML = combinados.map(p => {
+      const subs = p.es_historial
+        ? (Array.isArray(p.entregas_json) ? p.entregas_json : [])
+        : entregas.filter(e => e.pedido_id === p.id);
       return `
         <div class="comanda">
           <div style="display:flex;justify-content:space-between;"><strong>${p.codigo}</strong><span>${p.estado}</span></div>
+          <div><strong>Fecha/Hora:</strong> ${fmtFechaHora(p.fecha_ref).replace("<br>", " ")}</div>
           <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
           <div><strong>Detalle:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref (6):</strong> ${p.referencia_pago || "-"}</div>
           <ul style="margin:6px 0 0 18px;">
