@@ -1,339 +1,1221 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vianda — Menú del Día</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vianda — Pedidos y Comandas</title>
+  <link rel="icon" href="./logo-vianda.png" />
   <style>
-    :root {
-      --bg: #f6f4ef;
-      --card: #ffffff;
-      --ink: #1b1b1b;
-      --muted: #666666;
-      --accent: #1f4e78;
-      --danger: #b42318;
-      --danger-bg: #fef3f2;
-      --border: #e4e0d8;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      padding: 24px;
-    }
-    .container {
-      max-width: 960px;
-      margin: 0 auto;
+    :root { --bg:#f7f5f2; --card:#fff; --ink:#1f2421; --muted:#5f6963; --brand:#b8332a; --ok:#1e7e46; --warn:#b26a00; --line:#e3ddd5; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); position:relative; }
+    body::before {
+      content:"";
+      position:fixed;
+      inset:0;
+      background:url("./logo-vianda.png") center / 420px auto no-repeat;
+      opacity:0.06;
+      pointer-events:none;
+      z-index:0;
     }
     header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
+      position:sticky;
+      top:0;
+      z-index:20;
+      background:var(--brand);
+      color:#fff;
+      padding:14px 18px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      flex-wrap:wrap;
+      box-shadow:0 2px 8px rgba(0,0,0,.12);
     }
-    h1 { margin: 0; font-size: 1.6rem; }
-    .controls { display: flex; gap: 10px; align-items: center; }
-    input[type="date"], button {
-      padding: 9px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      font-size: 0.95rem;
-      background: #fff;
-      cursor: pointer;
+    .brand-wrap { display:flex; align-items:center; gap:12px; }
+    .brand-logo { height:62px; width:auto; border-radius:10px; padding:0; background:transparent; object-fit:contain; }
+    header h1 { margin:0; font-size:1.25rem; }
+    .tabs button { border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; background:rgba(255,255,255,.18); color:#fff; }
+    .tabs button.active { background:#fff; color:var(--brand); }
+    main { position:relative; z-index:1; max-width:1040px; margin:18px auto; padding:0 14px 40px; }
+    .card { background:rgba(255,255,255,0.96); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+    .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+    .semana-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:10px; }
+    .dia-card { border:1px solid var(--line); border-radius:10px; padding:10px; background:#fcfbf9; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
+    .dia-card.activo { border-color:var(--brand); box-shadow:0 0 0 1px var(--brand); }
+    .dia-card strong { display:block; color:var(--brand); }
+    .bebidas-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+    .bebida-item { border:1px solid var(--line); border-radius:10px; padding:10px; background:#fcfbf9; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    label { display:block; font-size:.82rem; color:var(--muted); margin-bottom:4px; font-weight:600; }
+    input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; background:#fff; }
+    textarea { min-height:74px; }
+    .btn { border:0; border-radius:8px; padding:10px 14px; font-weight:700; cursor:pointer; background:var(--brand); color:#fff; }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+    .btn.sec { background:#ece7e0; color:var(--ink); }
+    .btn.ok { background:var(--ok); color:#fff; }
+    .btn.del { background:#fdecea; color:var(--brand); border:1px solid #f2c5c1; }
+    .entrega-box { border:1px dashed var(--line); border-radius:10px; padding:10px; margin-bottom:10px; background:#fcfbf9; }
+    .banco-box { background:#fff8f6; border:1px solid #ecc7c2; border-radius:10px; padding:12px; margin:12px 0; }
+    .totales { background:#faf7f2; border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; }
+    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:.75rem; font-weight:700; }
+    .badge-agotado { background:#fdecea; color:var(--brand); border:1px solid #f2c5c1; margin-left:6px; }
+    .PENDIENTE_PAGO { background:#fff3cd; color:var(--warn); }
+    .EN_PROCESO { background:#d4edda; color:var(--ok); }
+    .ENTREGADO { background:#dbeafe; color:#1d4ed8; }
+    .DESPACHADO { background:#e2e8f0; color:#334155; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { border-bottom:1px solid var(--line); padding:8px; text-align:left; vertical-align:middle; }
+    .comanda { border:1px solid #000; border-radius:8px; padding:12px; margin-bottom:12px; background:#fff; }
+    .msg { padding:10px 12px; border-radius:8px; margin-bottom:12px; font-weight:600; }
+    .msg.ok { background:#e6f4ea; color:var(--ok); }
+    .msg.err { background:#fdecea; color:var(--brand); }
+    details.archivo { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#faf8f5; }
+    details.archivo summary { cursor:pointer; font-weight:700; color:var(--muted); }
+    @media (max-width:600px) {
+      .brand-logo { height:52px; }
+      body::before { background-size:260px auto; opacity:0.05; }
     }
-    button.primary {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-      font-weight: 600;
+    @media print {
+      header, .no-print, body::before { display:none !important; }
+      body { background:#fff; }
+      .card { border:0; padding:0; }
+      .comanda { page-break-inside:avoid; }
     }
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .card.agotado { opacity: 0.75; }
-    .badge-agotado {
-      display: inline-block;
-      background: var(--danger-bg);
-      color: var(--danger);
-      font-weight: 700;
-      font-size: 0.8rem;
-      padding: 4px 8px;
-      border-radius: 999px;
-    }
-    .precio { font-size: 1.15rem; font-weight: 700; }
-    .desc { color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
-    .carrito {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-    }
-    .carrito-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border);
-      gap: 10px;
-    }
-    .msg {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      display: none;
-      font-size: 0.92rem;
-    }
-    .msg.error { display: block; background: var(--danger-bg); color: var(--danger); }
-    .msg.ok { display: block; background: #ecfdf3; color: #067647; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Vianda</h1>
-        <small style="color: var(--muted);">Menú del día — sin cantidades expuestas</small>
-      </div>
-      <div class="controls">
-        <input type="date" id="fechaMenu" />
-        <button id="btnRefresh" type="button">Actualizar menú</button>
-      </div>
-    </header>
-
-    <main id="menuGrid" class="grid"></main>
-
-    <section class="carrito">
-      <h2 style="margin-top: 0; font-size: 1.15rem;">Tu pedido</h2>
-      <div id="carritoLista"></div>
-      <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
-        <strong id="carritoTotal">Total: $0.00</strong>
-        <button id="btnConfirmar" class="primary" type="button" disabled>Confirmar pedido</button>
-      </div>
-      <div id="mensaje" class="msg"></div>
-    </section>
+<header>
+  <div class="brand-wrap">
+    <img src="./logo-vianda.png" alt="Logo Vianda" class="brand-logo" onerror="this.style.display='none'" />
+    <div>
+      <h1>Vianda</h1>
+      <small id="status-horario">Horario de despacho de 12pm a 7pm</small>
+    </div>
   </div>
+  <div class="tabs no-print">
+    <button id="tab-cliente" class="active" onclick="cambiarVista('cliente')">Pedir</button>
+    <button id="tab-admin" onclick="cambiarVista('admin')">Admin / Comandas</button>
+  </div>
+</header>
 
-  <script type="module">
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+<main>
+  <div id="alerta"></div>
 
-    // Reemplaza estos dos valores por los de tu proyecto en Supabase
-    const SUPABASE_URL = "TU_SUPABASE_URL";
-    const SUPABASE_ANON_KEY = "TU_SUPABASE_ANON_KEY";
+  <!-- VISTA CLIENTE -->
+  <section id="vista-cliente" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
+      <div>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+          <h2 id="plato-titulo" style="margin:0;">Menú del día</h2>
+          <span id="badge-agotado-cliente" class="badge badge-agotado" style="display:none;">AGOTADO</span>
+        </div>
+        <div id="plato-desc" style="color:var(--ink);margin-top:4px;font-size:.95rem;"></div>
+        <div id="plato-precios" style="color:var(--muted);margin-top:4px;font-size:.88rem;"></div>
+      </div>
+    </div>
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    <div id="bloque-semana" style="margin-top:14px;">
+      <strong>Menu diario de la semana</strong>
+      <div id="semana-cliente" class="semana-grid"></div>
+    </div>
 
-    const fechaInput = document.getElementById("fechaMenu");
-    const menuGrid = document.getElementById("menuGrid");
-    const carritoLista = document.getElementById("carritoLista");
-    const carritoTotal = document.getElementById("carritoTotal");
-    const btnConfirmar = document.getElementById("btnConfirmar");
-    const btnRefresh = document.getElementById("btnRefresh");
-    const mensajeEl = document.getElementById("mensaje");
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0;">
 
-    const hoy = new Date().toISOString().slice(0, 10);
-    fechaInput.value = hoy;
+    <div id="form-pedido">
+      <div class="row">
+        <div><label>Nombre y apellido</label><input id="cli-nombre" required /></div>
+        <div><label>Teléfono / WhatsApp</label><input id="cli-tel" required placeholder="0412..." /></div>
+        <div>
+          <label>Día de entrega</label>
+          <select id="cli-dia" onchange="aplicarDiaSeleccionado()"></select>
+        </div>
+      </div>
 
-    let platos = [];
-    let carrito = new Map(); // id -> { plato, cantidad }
+      <h3 style="margin:14px 0 8px;">Entregas (urbanizaciones habilitadas + hora de entrega)</h3>
+      <div id="lista-entregas"></div>
 
-    function mostrarMensaje(texto, tipo = "ok") {
-      mensajeEl.textContent = texto;
-      mensajeEl.className = `msg ${tipo}`;
+      <div id="bloque-bebidas" style="margin-top:14px;">
+        <h3 style="margin:0 0 8px;">Bebidas (opcional)</h3>
+        <div id="lista-bebidas" class="bebidas-grid"></div>
+      </div>
+
+      <div class="totales" id="resumen-totales"></div>
+
+      <div class="banco-box">
+        <strong>Datos para Pago Móvil / Transferencia</strong>
+        <pre id="banco-cliente" style="white-space:pre-wrap;margin:6px 0 0;font-family:inherit;">Cargando datos bancarios...</pre>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Últimos 6 dígitos de referencia (Pago Móvil)</label>
+          <input id="cli-ref" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="Ej. 004912" />
+        </div>
+      </div>
+      <br>
+      <button id="btn-confirmar-pedido" type="button" class="btn" onclick="enviarPedido()">Confirmar pedido y ver comprobante</button>
+    </div>
+
+    <div id="confirmacion-pago" class="card" style="display:none;background:#faf7f2;"></div>
+  </section>
+
+  <!-- VISTA ADMIN -->
+  <section id="vista-admin" style="display:none;">
+    <div id="admin-lock" class="card no-print">
+      <h3>Acceso Admin</h3>
+      <div class="row" style="max-width:340px;">
+        <div><label>Clave de acceso</label><input id="admin-pin" type="password" autocomplete="current-password" placeholder="Ingresa tu clave" /></div>
+        <div style="align-self:end;"><button class="btn" onclick="entrarAdmin()">Entrar</button></div>
+      </div>
+    </div>
+
+    <div id="admin-panel" style="display:none;">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:10px;" class="no-print">
+        <button class="btn sec" onclick="salirAdmin()">Cerrar sesión Admin</button>
+      </div>
+
+      <div class="card no-print">
+        <h3>Configuración del día</h3>
+        <div class="row">
+          <div><label>Plato único del día</label><input id="cfg-plato" /></div>
+          <div><label>Precio plato ($)</label><input id="cfg-precio" type="number" step="0.01" /></div>
+          <div><label>Tasa BCV (Bs. / $)</label><input id="cfg-bcv" type="number" step="0.01" /></div>
+          <div><label>Corte (HH:MM)</label><input id="cfg-corte" placeholder="11:30" /></div>
+          <div><label>Cierre (HH:MM)</label><input id="cfg-cierre" placeholder="18:00" /></div>
+          <div><label>Estado</label>
+            <select id="cfg-activo">
+              <option value="true">Abierto</option>
+              <option value="false">Cerrado manual</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px;">
+          <label>Descripción del plato</label>
+          <textarea id="cfg-desc" style="min-height:56px;"></textarea>
+        </div>
+        <div style="margin-top:10px;">
+          <label>Coordenadas bancarias (Pago Móvil)</label>
+          <textarea id="cfg-banco"></textarea>
+        </div>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <button class="btn ok" onclick="guardarConfig()">Guardar configuración</button>
+          <small id="cfg-bcv-fecha" style="color:var(--muted);"></small>
+        </div>
+      </div>
+
+      <div class="card no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;">Inventario del día (solo Admin)</h3>
+            <small style="color:var(--muted);">Saldo = existencia inicial − vendido. No se expone al cliente.</small>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input type="date" id="inv-fecha" style="width:auto;" onchange="cargarInventarioAdmin()" />
+            <button class="btn sec" onclick="cargarInventarioAdmin()">Actualizar saldo</button>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <div><label>Nombre plato inventario</label><input id="inv-nombre" placeholder="Ej. Pollo alla Campestre" /></div>
+          <div><label>Precio ($)</label><input id="inv-precio" type="number" step="0.01" value="8.00" /></div>
+          <div><label>Existencia inicial</label><input id="inv-stock" type="number" min="0" value="20" /></div>
+          <div style="align-self:end;"><button class="btn" onclick="crearPlatoInventario()">Cargar existencia</button></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Plato</th>
+                <th>Fecha</th>
+                <th>Existencia inicial</th>
+                <th>Vendido</th>
+                <th>Saldo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-inventario"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card no-print">
+        <h3>Programación semanal (Lunes–Domingo)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Activo</th><th>Día</th><th>Plato</th><th>Descripción</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
+            <tbody id="tabla-semana"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card no-print">
+        <h3>Bebidas</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <div><label>Nombre bebida</label><input id="beb-nombre" placeholder="Ej. Agua mineral / Té frío" /></div>
+          <div><label>Precio ($)</label><input id="beb-precio" type="number" step="0.01" value="1.50" /></div>
+          <div style="align-self:end;"><button class="btn" onclick="agregarBebida()">Agregar bebida</button></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Bebida</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
+            <tbody id="tabla-bebidas"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card no-print">
+        <h3>Urbanizaciones habilitadas de despacho</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <div><label>Urbanización</label><input id="zona-nombre" placeholder="Ej. Chuao" /></div>
+          <div><label>Tarifa delivery ($)</label><input id="zona-precio" type="number" step="0.01" value="3" /></div>
+          <div style="align-self:end;"><button class="btn" onclick="agregarZona()">Agregar urbanización</button></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Urbanización</th><th>Tarifa ($)</th><th>Acciones</th></tr></thead>
+            <tbody id="tabla-zonas-activas"></tbody>
+          </table>
+        </div>
+
+        <details class="archivo">
+          <summary>Urbanizaciones desactivadas / archivadas (<span id="count-zonas-inactivas">0</span>)</summary>
+          <div style="overflow-x:auto;margin-top:10px;">
+            <table>
+              <thead><tr><th>Urbanización</th><th>Tarifa ($)</th><th>Acciones</th></tr></thead>
+              <tbody id="tabla-zonas-inactivas"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h3 style="margin:0;">Pedidos, Check Bancario y Entrega</h3>
+            <small id="admin-sync-status" class="no-print" style="color:var(--muted);">Auto-refresh: cada 1 min</small>
+          </div>
+          <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="filtro-estado" onchange="cargarPedidos()" style="width:auto;">
+              <option value="">Todos (activos + entregados)</option>
+              <option value="PENDIENTE_PAGO">Pendiente pago</option>
+              <option value="EN_PROCESO">En proceso</option>
+              <option value="ENTREGADO">Entregados</option>
+              <option value="DESPACHADO">Despachado</option>
+            </select>
+            <input type="date" id="filtro-fecha" onchange="cargarPedidos()" style="width:auto;" title="Filtrar por fecha" />
+            <button class="btn sec" style="padding:8px 10px;" onclick="limpiarFiltrosPedidos()">Limpiar</button>
+            <button class="btn sec" onclick="cargarPedidos()">Actualizar</button>
+            <button class="btn" onclick="window.print()">Imprimir comandas</button>
+          </div>
+        </div>
+        <br>
+        <div class="no-print" style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Fecha / Hora</th>
+                <th>Cliente</th>
+                <th>Cant.</th>
+                <th>Total</th>
+                <th>Ref (6)</th>
+                <th>Estado</th>
+                <th>Acciones WhatsApp</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-pedidos"></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:20px;">Comandas para imprimir</h3>
+        <div id="comandas-imprimibles"></div>
+
+        <details class="archivo no-print" style="margin-top:20px;" ontoggle="if(this.open) cargarHistorialEntregados()">
+          <summary>Backup / Historial de pedidos entregados (<span id="count-historial">0</span>)</summary>
+          <div style="overflow-x:auto;margin-top:10px;">
+            <table>
+              <thead><tr><th>Código</th><th>Cliente</th><th>Detalle</th><th>Total</th><th>Ref (6)</th><th>Entregado</th></tr></thead>
+              <tbody id="tabla-historial"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://voesdondvglzkwnnumyc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ZMvl_DBLrDyMk-hRj3A9vg_5ThDBRaE";
+const DIAS = { 1:"Lunes", 2:"Martes", 3:"Miércoles", 4:"Jueves", 5:"Viernes", 6:"Sábado", 7:"Domingo" };
+
+let config = null;
+let zonas = [];
+let semana = [];
+let bebidas = [];
+let menuPublico = [];
+let inventarioAdmin = [];
+let platoActivo = { id:null, nombre:"", descripcion:"", precio:0, etiqueta:"Hoy", dia:0, agotado:false };
+let adminRefreshTimer = null;
+let adminAutenticado = false;
+let intentosFallidos = 0;
+let bloqueadoHasta = 0;
+
+const headers = {
+  "apikey": SUPABASE_KEY,
+  "Authorization": "Bearer " + SUPABASE_KEY,
+  "Content-Type": "application/json",
+  "Prefer": "return=representation"
+};
+
+function alerta(texto, tipo="ok") {
+  const el = document.getElementById("alerta");
+  el.innerHTML = `<div class="msg ${tipo}">${texto}</div>`;
+  setTimeout(() => { el.innerHTML = ""; }, 5000);
+}
+
+function fmtBs(usd) {
+  const tasa = Number(config?.tasa_bcv || 0);
+  if (!tasa) return "";
+  return ` / Bs. ${(Number(usd) * tasa).toFixed(2)}`;
+}
+
+function fechaIsoLocal(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function fmtFechaHora(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "-";
+  const fecha = d.toLocaleDateString("es-VE", { day:"2-digit", month:"2-digit", year:"numeric" });
+  const hora = d.toLocaleTimeString("es-VE", { hour:"2-digit", minute:"2-digit" });
+  return `${fecha}<br><small style="color:var(--muted);">${hora}</small>`;
+}
+
+async function api(path, method="GET", body=null) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : null
+  });
+  if (!res.ok) throw new Error(await res.text());
+  if (res.status === 204) return null;
+  const txt = await res.text();
+  return txt ? JSON.parse(txt) : null;
+}
+
+async function rpc(fnName, params) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(params)
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function buscarEstadoPublico(nombrePlato) {
+  const norm = String(nombrePlato || "").trim().toLowerCase();
+  if (!norm || !menuPublico.length) return null;
+  return menuPublico.find(m => String(m.nombre || "").trim().toLowerCase() === norm) || null;
+}
+
+function diasActivosSemana() {
+  return semana.filter(s => (s.activo ?? true) && (s.plato || "").trim().length > 0);
+}
+
+function renderSemanaCliente() {
+  const bloque = document.getElementById("bloque-semana");
+  const box = document.getElementById("semana-cliente");
+  const selDia = document.getElementById("cli-dia");
+  const activos = diasActivosSemana();
+
+  const prevVal = selDia.value || "0";
+  selDia.innerHTML = `<option value="0">Menú activo de hoy</option>` + activos.map(d =>
+    `<option value="${d.dia_semana}">${DIAS[d.dia_semana]}</option>`
+  ).join("");
+  const exists = prevVal === "0" || activos.some(d => String(d.dia_semana) === String(prevVal));
+  selDia.value = exists ? prevVal : "0";
+
+  if (!activos.length) {
+    bloque.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+  bloque.style.display = "block";
+  const diaSel = Number(selDia.value || 0);
+  box.innerHTML = activos.map(d => {
+    const pub = buscarEstadoPublico(d.plato);
+    const agotado = Boolean(pub?.agotado);
+    return `
+      <div class="dia-card ${diaSel === Number(d.dia_semana) ? "activo" : ""}">
+        <div>
+          <strong>${DIAS[d.dia_semana]} — $${Number(d.precio || 0).toFixed(2)}</strong>
+          <div style="font-weight:600;margin-top:2px;">${d.plato} ${agotado ? '<span class="badge badge-agotado">Agotado</span>' : ""}</div>
+          <small style="color:var(--muted);">${d.descripcion || ""}</small>
+        </div>
+        <button type="button" class="btn sec" style="padding:6px 8px;font-size:.78rem;" ${agotado ? "disabled" : ""} onclick="seleccionarDiaPedido(${d.dia_semana})">${agotado ? "Agotado" : "Pedir"}</button>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderBebidasCliente() {
+  const bloque = document.getElementById("bloque-bebidas");
+  const box = document.getElementById("lista-bebidas");
+  const prevCant = {};
+  box.querySelectorAll(".beb-cant").forEach(inp => { prevCant[inp.dataset.id] = inp.value; });
+
+  const activas = bebidas.filter(b => b.activa);
+  if (!activas.length) {
+    bloque.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+  bloque.style.display = "block";
+  box.innerHTML = activas.map(b => `
+    <div class="bebida-item">
+      <div>
+        <strong>${b.nombre}</strong><br>
+        <small style="color:var(--muted);">$${Number(b.precio || 0).toFixed(2)}</small>
+      </div>
+      <input type="number" min="0" value="${prevCant[b.id] || 0}" data-id="${b.id}" class="beb-cant" style="width:74px;" onchange="calcularTotales()" />
+    </div>
+  `).join("");
+}
+
+function leerBebidasSeleccionadas() {
+  const activas = bebidas.filter(b => b.activa);
+  const items = [];
+  let subtotal = 0;
+  document.querySelectorAll(".beb-cant").forEach(inp => {
+    const cant = Math.max(0, parseInt(inp.value || "0", 10));
+    const b = activas.find(x => String(x.id) === String(inp.dataset.id));
+    if (b && cant > 0) {
+      subtotal += cant * Number(b.precio || 0);
+      items.push(`${cant}x ${b.nombre}`);
     }
+  });
+  return { items, subtotal, resumen: items.join(", ") };
+}
 
-    function limpiarMensaje() {
-      mensajeEl.className = "msg";
-      mensajeEl.textContent = "";
+function seleccionarDiaPedido(dia) {
+  document.getElementById("cli-dia").value = String(dia);
+  aplicarDiaSeleccionado();
+  document.getElementById("form-pedido").scrollIntoView({ behavior:"smooth" });
+}
+
+function aplicarDiaSeleccionado() {
+  const dia = Number(document.getElementById("cli-dia").value || 0);
+  if (!config) return;
+  if (dia === 0) {
+    const pub = buscarEstadoPublico(config.plato_del_dia);
+    platoActivo = {
+      id: pub?.id || null,
+      nombre: config.plato_del_dia,
+      descripcion: config.descripcion_plato || "",
+      precio: Number(config.precio_plato || 0),
+      etiqueta: "Hoy",
+      dia: 0,
+      agotado: Boolean(pub?.agotado)
+    };
+  } else {
+    const item = diasActivosSemana().find(s => Number(s.dia_semana) === dia);
+    if (!item) {
+      document.getElementById("cli-dia").value = "0";
+      return aplicarDiaSeleccionado();
     }
+    const pub = buscarEstadoPublico(item.plato);
+    platoActivo = {
+      id: pub?.id || null,
+      nombre: item.plato,
+      descripcion: item.descripcion || config.descripcion_plato || "",
+      precio: Number(item.precio ?? config.precio_plato ?? 0),
+      etiqueta: DIAS[dia],
+      dia,
+      agotado: Boolean(pub?.agotado)
+    };
+  }
+  document.getElementById("plato-titulo").textContent = `${platoActivo.nombre} — $${platoActivo.precio.toFixed(2)} (${platoActivo.etiqueta})`;
+  document.getElementById("plato-desc").textContent = platoActivo.descripcion;
+  const badge = document.getElementById("badge-agotado-cliente");
+  const btnConf = document.getElementById("btn-confirmar-pedido");
+  const cerradoManual = config.activo === false;
+  const bloqueado = platoActivo.agotado || cerradoManual;
+  badge.style.display = platoActivo.agotado ? "inline-block" : "none";
+  if (btnConf) {
+    btnConf.disabled = bloqueado;
+    btnConf.textContent = platoActivo.agotado ? "Plato agotado" : "Confirmar pedido y ver comprobante";
+  }
+  renderSemanaCliente();
+  calcularTotales();
+}
 
-    async function cargarMenu() {
-      limpiarMensaje();
-      menuGrid.innerHTML = "<p>Cargando menú...</p>";
+function opcionesZonasHtml(selectedId = null) {
+  const zonasActivas = zonas.filter(z => z.activa);
+  return zonasActivas.map(z => {
+    const precio = Number(z.precio_delivery || 0).toFixed(2);
+    const sel = selectedId !== null && String(z.id) === String(selectedId) ? "selected" : "";
+    return `<option value="${z.id}" ${sel}>${z.nombre} $${precio}</option>`;
+  }).join("");
+}
 
-      const { data, error } = await supabase
-        .from("menu_publico")
-        .select("id, nombre, descripcion, precio, fecha_menu, agotado")
-        .eq("fecha_menu", fechaInput.value)
-        .order("nombre", { ascending: true });
+async function init() {
+  try {
+    const cfgRows = await api("config_diaria?id=eq.1");
+    config = cfgRows[0];
+    zonas = await api("zonas?order=nombre.asc");
+    try { semana = await api("menu_semanal?order=dia_semana.asc"); } catch (_) { semana = []; }
+    try { bebidas = await api("bebidas?order=nombre.asc"); } catch (_) { bebidas = []; }
+    try {
+      const hoy = fechaIsoLocal(new Date().toISOString());
+      menuPublico = await api(`menu_publico?fecha_menu=eq.${hoy}&order=nombre.asc`) || [];
+    } catch (_) { menuPublico = []; }
 
-      if (error) {
-        menuGrid.innerHTML = "";
-        mostrarMensaje("No se pudo cargar el menú.", "error");
-        return;
-      }
+    document.getElementById("banco-cliente").textContent = config.datos_bancarios || "Sin datos bancarios configurados.";
+    document.getElementById("plato-precios").textContent = config.tasa_bcv
+      ? `Tasa BCV: Bs. ${Number(config.tasa_bcv).toFixed(2)} por $`
+      : "Configura la tasa BCV en Admin para mostrar Bs.";
 
-      platos = data || [];
-
-      // Si algún plato del carrito ya figura agotado, lo retiramos
-      for (const [id, item] of carrito.entries()) {
-        const actualizado = platos.find((p) => p.id === id);
-        if (!actualizado || actualizado.agotado) {
-          carrito.delete(id);
-        } else {
-          item.plato = actualizado;
-        }
-      }
-
-      renderMenu();
-      renderCarrito();
+    renderBebidasCliente();
+    aplicarDiaSeleccionado();
+    if (document.getElementById("lista-entregas").children.length === 0) {
+      agregarEntrega();
+    } else {
+      refrescarSelectsEntregas();
     }
+    calcularTotales();
+  } catch (e) {
+    alerta("Error conectando con Supabase: " + e.message, "err");
+  }
+}
 
-    function renderMenu() {
-      if (!platos.length) {
-        menuGrid.innerHTML = "<p>No hay platos disponibles para esta fecha.</p>";
-        return;
-      }
+function refrescarSelectsEntregas() {
+  const activas = zonas.filter(z => z.activa);
+  document.querySelectorAll(".entrega-box").forEach(box => {
+    const sel = box.querySelector(".ent-zona");
+    const prev = sel.value;
+    const stillValid = activas.some(z => String(z.id) === String(prev));
+    sel.innerHTML = opcionesZonasHtml(stillValid ? prev : (activas[0]?.id ?? null));
+  });
+}
 
-      menuGrid.innerHTML = platos
-        .map((plato) => {
-          const agotado = Boolean(plato.agotado);
-          return `
-            <article class="card ${agotado ? "agotado" : ""}">
-              <div>
-                <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
-                  <strong>${escapeHtml(plato.nombre)}</strong>
-                  ${agotado ? '<span class="badge-agotado">Agotado</span>' : ""}
-                </div>
-                <p class="desc">${escapeHtml(plato.descripcion || "")}</p>
-              </div>
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span class="precio">$${Number(plato.precio).toFixed(2)}</span>
-                <button
-                  class="primary"
-                  type="button"
-                  data-add="${plato.id}"
-                  ${agotado ? "disabled" : ""}
-                >
-                  ${agotado ? "Agotado" : "Agregar"}
-                </button>
-              </div>
-            </article>
-          `;
-        })
-        .join("");
+function iniciarAutoRefreshAdmin() {
+  detenerAutoRefreshAdmin();
+  adminRefreshTimer = setInterval(async () => {
+    const adminVisible = document.getElementById("vista-admin").style.display !== "none";
+    const panelVisible = document.getElementById("admin-panel").style.display !== "none";
+    if (!adminVisible || !panelVisible || !adminAutenticado || document.hidden) return;
+    try {
+      await cargarPedidos();
+      await cargarInventarioAdmin();
+    } catch (_) {}
+  }, 60000);
+}
 
-      menuGrid.querySelectorAll("[data-add]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.getAttribute("data-add");
-          const plato = platos.find((p) => p.id === id);
-          if (!plato || plato.agotado) return;
+function detenerAutoRefreshAdmin() {
+  if (adminRefreshTimer) {
+    clearInterval(adminRefreshTimer);
+    adminRefreshTimer = null;
+  }
+}
 
-          const actual = carrito.get(id);
-          carrito.set(id, { plato, cantidad: (actual?.cantidad || 0) + 1 });
-          renderCarrito();
-        });
+function cambiarVista(vista) {
+  document.getElementById("vista-cliente").style.display = vista === "cliente" ? "block" : "none";
+  document.getElementById("vista-admin").style.display = vista === "admin" ? "block" : "none";
+  document.getElementById("tab-cliente").classList.toggle("active", vista === "cliente");
+  document.getElementById("tab-admin").classList.toggle("active", vista === "admin");
+
+  const panelVisible = document.getElementById("admin-panel").style.display !== "none";
+  if (vista === "admin" && panelVisible && adminAutenticado) iniciarAutoRefreshAdmin();
+  else detenerAutoRefreshAdmin();
+}
+
+function salirAdmin() {
+  adminAutenticado = false;
+  detenerAutoRefreshAdmin();
+  document.getElementById("admin-pin").value = "";
+  document.getElementById("admin-panel").style.display = "none";
+  document.getElementById("admin-lock").style.display = "block";
+}
+
+function agregarEntrega() {
+  const zonasActivas = zonas.filter(z => z.activa);
+  if (!zonasActivas.length) {
+    alerta("No hay urbanizaciones de despacho habilitadas en este momento.", "err");
+    return;
+  }
+
+  const div = document.createElement("div");
+  div.className = "entrega-box";
+  div.innerHTML = `
+    <div class="row">
+      <div><label>Cantidad</label><input type="number" min="1" value="1" class="ent-cant" onchange="calcularTotales()" /></div>
+      <div><label>Urbanización</label><select class="ent-zona" onchange="calcularTotales()">${opcionesZonasHtml()}</select></div>
+      <div><label>Hora de entrega</label><input type="time" class="ent-hora" value="12:30" /></div>
+      <div><label>Dirección (si es delivery)</label><input class="ent-dir" placeholder="Ej. Av. Principal, edif. / piso" /></div>
+      <div><label>Referencia</label><input class="ent-ref" placeholder="Lobby / puerta" /></div>
+    </div>
+    <div style="margin-top:6px;text-align:right;">
+      <button type="button" class="btn sec" style="padding:4px 9px;font-size:.8rem;" onclick="this.parentElement.parentElement.remove();calcularTotales()">Quitar</button>
+    </div>
+  `;
+  document.getElementById("lista-entregas").appendChild(div);
+  calcularTotales();
+}
+
+function leerEntregas() {
+  const activas = zonas.filter(z => z.activa);
+  return [...document.querySelectorAll(".entrega-box")].map(box => {
+    const sel = box.querySelector(".ent-zona");
+    const zonaObj = activas.find(z => String(z.id) === String(sel.value));
+    if (!zonaObj) return null;
+    return {
+      cantidad: Math.max(1, parseInt(box.querySelector(".ent-cant").value || "1", 10)),
+      zona_nombre: zonaObj.nombre,
+      precio_delivery: Number(zonaObj.precio_delivery),
+      hora_entrega: box.querySelector(".ent-hora").value || "",
+      direccion: box.querySelector(".ent-dir").value.trim(),
+      referencia: box.querySelector(".ent-ref").value.trim()
+    };
+  }).filter(Boolean);
+}
+
+function calcularTotales() {
+  if (!config) return;
+  const entregas = leerEntregas();
+  const beb = leerBebidasSeleccionadas();
+  const cantTotal = entregas.reduce((a, b) => a + b.cantidad, 0);
+  const subComida = cantTotal * Number(platoActivo.precio || config.precio_plato);
+  const totDelivery = entregas.reduce((a, b) => a + b.precio_delivery, 0);
+  const total = subComida + beb.subtotal + totDelivery;
+
+  document.getElementById("resumen-totales").innerHTML = `
+    <div><strong>Día:</strong> ${platoActivo.etiqueta} | <strong>Cantidad total:</strong> ${cantTotal} × ${platoActivo.nombre}</div>
+    <div><strong>Subtotal comida:</strong> $${subComida.toFixed(2)}${fmtBs(subComida)}</div>
+    ${beb.subtotal > 0 ? `<div><strong>Bebidas (${beb.resumen}):</strong> $${beb.subtotal.toFixed(2)}${fmtBs(beb.subtotal)}</div>` : ""}
+    <div><strong>Envío (urbanización):</strong> $${totDelivery.toFixed(2)}${fmtBs(totDelivery)}</div>
+    <div style="font-size:1.1rem;margin-top:4px;"><strong>Total a pagar: $${total.toFixed(2)}${fmtBs(total)}</strong></div>
+  `;
+  return { entregas, beb, cantTotal, subComida, totDelivery, total };
+}
+
+async function enviarPedido() {
+  if (config?.activo === false) return alerta("Los pedidos están cerrados en este momento.", "err");
+  if (platoActivo.agotado) return alerta("Este plato acaba de agotarse.", "err");
+
+  const nombre = document.getElementById("cli-nombre").value.trim();
+  const tel = document.getElementById("cli-tel").value.trim();
+  const ref = document.getElementById("cli-ref").value.replace(/\D/g, "");
+  const { entregas, beb, cantTotal, subComida, totDelivery, total } = calcularTotales();
+  if (!nombre || !tel || entregas.length === 0) return alerta("Completa nombre, teléfono y una urbanización habilitada.", "err");
+  if (ref.length !== 6) return alerta("Ingresa los últimos 6 números de referencia del Pago Móvil.", "err");
+
+  const codigo = "VD-" + String(Math.floor(100 + Math.random() * 900)) + "-" + Date.now().toString().slice(-3);
+  const platoTexto = beb.resumen
+    ? `${platoActivo.nombre} (${platoActivo.etiqueta}) + Bebidas: ${beb.resumen}`
+    : `${platoActivo.nombre} (${platoActivo.etiqueta})`;
+
+  let stockDescontado = false;
+  try {
+    if (platoActivo.id) {
+      const ok = await rpc("descontar_stock_plato", {
+        p_plato_id: platoActivo.id,
+        p_cantidad: cantTotal
       });
-    }
-
-    function renderCarrito() {
-      const items = Array.from(carrito.values());
-      if (!items.length) {
-        carritoLista.innerHTML = "<p style='color:var(--muted); margin:0;'>Agrega platos del menú para armar tu pedido.</p>";
-        carritoTotal.textContent = "Total: $0.00";
-        btnConfirmar.disabled = true;
-        return;
+      if (!ok) {
+        await init();
+        return alerta("Este plato acaba de agotarse o no tiene cupo suficiente.", "err");
       }
-
-      let total = 0;
-      carritoLista.innerHTML = items
-        .map(({ plato, cantidad }) => {
-          const sub = Number(plato.precio) * cantidad;
-          total += sub;
-          return `
-            <div class="carrito-item">
-              <div>
-                <strong>${escapeHtml(plato.nombre)}</strong>
-                <div style="font-size:0.85rem; color:var(--muted);">Cantidad: ${cantidad}</div>
-              </div>
-              <div style="display:flex; gap:8px; align-items:center;">
-                <span>$${sub.toFixed(2)}</span>
-                <button type="button" data-remove="${plato.id}">Quitar</button>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-
-      carritoTotal.textContent = `Total: $${total.toFixed(2)}`;
-      btnConfirmar.disabled = false;
-
-      carritoLista.querySelectorAll("[data-remove]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          carrito.delete(btn.getAttribute("data-remove"));
-          renderCarrito();
-        });
-      });
+      stockDescontado = true;
     }
 
-    async function confirmarPedido() {
-      limpiarMensaje();
-      btnConfirmar.disabled = true;
+    const payloadPedido = {
+      codigo,
+      cliente_nombre: nombre,
+      cliente_telefono: tel,
+      plato: platoTexto,
+      precio_unitario: platoActivo.precio,
+      cantidad_total: cantTotal,
+      subtotal_comida: subComida + beb.subtotal,
+      total_delivery: totDelivery,
+      total_pagar: total,
+      referencia_pago: ref,
+      estado: "PENDIENTE_PAGO"
+    };
+    const [pedido] = await api("pedidos", "POST", payloadPedido);
 
-      const items = Array.from(carrito.values());
-      const descontados = [];
+    const entregasPayload = entregas.map(e => ({
+      pedido_id: pedido.id,
+      cantidad: e.cantidad,
+      zona_nombre: e.zona_nombre,
+      precio_delivery: e.precio_delivery,
+      direccion: e.hora_entrega ? `[Hora ${e.hora_entrega}] ${e.direccion}`.trim() : e.direccion,
+      referencia: e.referencia
+    }));
+    await api("entregas", "POST", entregasPayload);
 
-      for (const { plato, cantidad } of items) {
-        const { data: ok, error } = await supabase.rpc("descontar_stock_plato", {
-          p_plato_id: plato.id,
-          p_cantidad: cantidad,
-        });
+    document.getElementById("form-pedido").style.display = "none";
+    const conf = document.getElementById("confirmacion-pago");
+    conf.style.display = "block";
+    conf.innerHTML = `
+      <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
+      <p><strong>Detalle:</strong> ${platoTexto}</p>
+      <p><strong>Referencia (6 dígitos):</strong> ${ref}</p>
+      <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
+      <p><strong>Coordenadas bancarias (Pago Móvil):</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
+      <p>Estado: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span> — Se activa a <strong>EN_PROCESO</strong> al verificar el pago.</p>
+      <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
+    `;
+  } catch (e) {
+    if (stockDescontado && platoActivo.id) {
+      try { await rpc("reintegrar_stock_plato", { p_plato_id: platoActivo.id, p_cantidad: cantTotal }); } catch (_) {}
+    }
+    alerta("No se pudo guardar el pedido: " + e.message, "err");
+  }
+}
 
-        if (error || !ok) {
-          // Revertir lo que ya se descontó en este mismo pedido
-          for (const prev of descontados) {
-            await supabase.rpc("reintegrar_stock_plato", {
-              p_plato_id: prev.plato.id,
-              p_cantidad: prev.cantidad,
-            });
-          }
-          await cargarMenu();
-          mostrarMensaje(`"${plato.nombre}" acaba de agotarse o no tiene cupo suficiente.`, "error");
-          return;
-        }
+async function entrarAdmin() {
+  const ahora = Date.now();
+  if (ahora < bloqueadoHasta) {
+    const seg = Math.ceil((bloqueadoHasta - ahora) / 1000);
+    return alerta(`Demasiados intentos. Espera ${seg}s.`, "err");
+  }
 
-        descontados.push({ plato, cantidad });
+  const pinInput = document.getElementById("admin-pin").value.trim();
+  if (!pinInput) return alerta("Ingresa la clave de acceso.", "err");
+
+  try {
+    const valido = await rpc("verificar_pin_admin", { pin_input: pinInput });
+
+    if (valido === true) {
+      intentosFallidos = 0;
+      adminAutenticado = true;
+      document.getElementById("admin-pin").value = "";
+      document.getElementById("admin-lock").style.display = "none";
+      document.getElementById("admin-panel").style.display = "block";
+      await cargarAdmin();
+      iniciarAutoRefreshAdmin();
+    } else {
+      intentosFallidos += 1;
+      if (intentosFallidos >= 5) {
+        bloqueadoHasta = Date.now() + 60000;
+        intentosFallidos = 0;
       }
+      alerta("Clave incorrecta.", "err");
+    }
+  } catch (_) {
+    alerta("Configura primero la función RPC verificar_pin_admin en Supabase.", "err");
+  }
+}
 
-      // Aquí puedes insertar la cabecera/detalle de la comanda en tu tabla de pedidos si ya la tienes
-      carrito.clear();
-      await cargarMenu();
-      mostrarMensaje("Pedido confirmado y descontado del inventario.", "ok");
+function filaZonaHtml(z) {
+  return `
+    <tr>
+      <td><input id="zona-nom-${z.id}" value="${(z.nombre || "").replace(/"/g,'&quot;')}" /></td>
+      <td style="width:110px;"><input id="zona-pre-${z.id}" type="number" step="0.01" value="${Number(z.precio_delivery || 0)}" /></td>
+      <td style="white-space:nowrap;display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="editarZona(${z.id})">Guardar</button>
+        <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="toggleZona(${z.id}, ${!z.activa})">${z.activa ? "Desactivar" : "Activar"}</button>
+        <button class="btn del" style="padding:6px 9px;font-size:.8rem;" onclick="eliminarZona(${z.id})">Eliminar</button>
+      </td>
+    </tr>
+  `;
+}
+
+async function cargarInventarioAdmin() {
+  const fechaInput = document.getElementById("inv-fecha");
+  if (!fechaInput.value) fechaInput.value = fechaIsoLocal(new Date().toISOString());
+  const tbody = document.getElementById("tabla-inventario");
+  try {
+    inventarioAdmin = await api(`platos_dia?fecha_menu=eq.${fechaInput.value}&order=nombre.asc`) || [];
+    tbody.innerHTML = inventarioAdmin.map(item => {
+      const saldo = Number(item.stock_inicial || 0) - Number(item.stock_vendido || 0);
+      const agotado = saldo <= 0;
+      return `
+        <tr>
+          <td><strong>${item.nombre}</strong></td>
+          <td>${item.fecha_menu}</td>
+          <td style="width:120px;"><input id="inv-stock-${item.id}" type="number" min="0" value="${Number(item.stock_inicial || 0)}" /></td>
+          <td>${Number(item.stock_vendido || 0)}</td>
+          <td><strong>${saldo}</strong></td>
+          <td>${agotado ? '<span class="badge badge-agotado">Agotado</span>' : '<span class="badge EN_PROCESO">Disponible</span>'}</td>
+          <td><button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="guardarExistenciaInventario('${item.id}')">Guardar</button></td>
+        </tr>
+      `;
+    }).join("") || `<tr><td colspan="7" style="color:var(--muted);">Sin existencias cargadas para esta fecha.</td></tr>`;
+  } catch (_) {
+    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">Verifica políticas RLS para lectura de platos_dia por el admin.</td></tr>`;
+  }
+}
+
+async function crearPlatoInventario() {
+  const fecha = document.getElementById("inv-fecha").value || fechaIsoLocal(new Date().toISOString());
+  const nombre = document.getElementById("inv-nombre").value.trim();
+  const precio = Number(document.getElementById("inv-precio").value || 0);
+  const stockInicial = Math.max(0, parseInt(document.getElementById("inv-stock").value || "0", 10));
+  if (!nombre) return alerta("Indica el nombre del plato para el inventario.", "err");
+  try {
+    await api("platos_dia", "POST", { nombre, precio, fecha_menu: fecha, stock_inicial: stockInicial, stock_vendido: 0, activo: true });
+    document.getElementById("inv-nombre").value = "";
+    alerta("Existencia cargada en inventario");
+    await cargarInventarioAdmin();
+    await init();
+  } catch (e) {
+    alerta("No se pudo cargar existencia: " + e.message, "err");
+  }
+}
+
+async function guardarExistenciaInventario(id) {
+  const stockInicial = Math.max(0, parseInt(document.getElementById(`inv-stock-${id}`).value || "0", 10));
+  try {
+    await api(`platos_dia?id=eq.${id}`, "PATCH", { stock_inicial: stockInicial });
+    alerta("Existencia actualizada");
+    await cargarInventarioAdmin();
+    await init();
+  } catch (e) {
+    alerta("No se pudo actualizar existencia: " + e.message, "err");
+  }
+}
+
+async function cargarAdmin() {
+  if (!adminAutenticado) return;
+  await init();
+  document.getElementById("cfg-plato").value = config.plato_del_dia;
+  document.getElementById("cfg-precio").value = config.precio_plato;
+  document.getElementById("cfg-bcv").value = config.tasa_bcv ? Number(config.tasa_bcv).toFixed(2) : "0.00";
+  document.getElementById("cfg-corte").value = config.hora_corte || "11:30";
+  document.getElementById("cfg-cierre").value = config.hora_cierre || "18:00";
+  document.getElementById("cfg-activo").value = String(config.activo);
+  document.getElementById("cfg-desc").value = config.descripcion_plato || "";
+  document.getElementById("cfg-banco").value = config.datos_bancarios || "";
+  document.getElementById("cfg-bcv-fecha").textContent = config.tasa_bcv_actualizada_at
+    ? "Última tasa: " + new Date(config.tasa_bcv_actualizada_at).toLocaleString()
+    : "";
+
+  document.getElementById("tabla-semana").innerHTML = [1,2,3,4,5,6,7].map(dia => {
+    const d = semana.find(x => Number(x.dia_semana) === dia) || { dia_semana: dia, plato: "", descripcion: "", precio: 0, activo: false };
+    const checked = d.activo ? "checked" : "";
+    return `
+      <tr>
+        <td style="width:65px;text-align:center;"><input type="checkbox" id="sem-act-${dia}" ${checked} style="width:auto;" /></td>
+        <td><strong>${DIAS[dia]}</strong></td>
+        <td><input id="sem-plato-${dia}" value="${(d.plato || "").replace(/"/g,'&quot;')}" placeholder="Sin menú" /></td>
+        <td><input id="sem-desc-${dia}" value="${(d.descripcion || "").replace(/"/g,'&quot;')}" placeholder="Ingredientes, contorno..." /></td>
+        <td style="width:95px;"><input id="sem-precio-${dia}" type="number" step="0.01" value="${Number(d.precio || 0)}" /></td>
+        <td style="white-space:nowrap;">
+          <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="guardarDia(${dia})">Guardar</button>
+          <button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="cargarDiaAHoy(${dia})">Usar hoy</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  document.getElementById("tabla-bebidas").innerHTML = bebidas.map(b => `
+    <tr>
+      <td><input id="beb-nom-${b.id}" value="${(b.nombre || "").replace(/"/g,'&quot;')}" /></td>
+      <td style="width:110px;"><input id="beb-pre-${b.id}" type="number" step="0.01" value="${Number(b.precio || 0)}" /></td>
+      <td style="white-space:nowrap;display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="editarBebida(${b.id})">Guardar</button>
+        <button class="btn sec" style="padding:6px 9px;font-size:.8rem;" onclick="toggleBebida(${b.id}, ${!b.activa})">${b.activa ? "Desactivar" : "Activar"}</button>
+        <button class="btn del" style="padding:6px 9px;font-size:.8rem;" onclick="eliminarBebida(${b.id})">Eliminar</button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="3" style="color:var(--muted);">Sin bebidas registradas.</td></tr>`;
+
+  const activas = zonas.filter(z => z.activa);
+  const inactivas = zonas.filter(z => !z.activa);
+  document.getElementById("tabla-zonas-activas").innerHTML = activas.map(filaZonaHtml).join("") || `<tr><td colspan="3" style="color:var(--muted);">Sin urbanizaciones activas.</td></tr>`;
+  document.getElementById("tabla-zonas-inactivas").innerHTML = inactivas.map(filaZonaHtml).join("") || `<tr><td colspan="3" style="color:var(--muted);">Sin urbanizaciones desactivadas.</td></tr>`;
+  document.getElementById("count-zonas-inactivas").textContent = String(inactivas.length);
+
+  await cargarInventarioAdmin();
+  await cargarPedidos();
+}
+
+async function agregarBebida() {
+  const nombre = document.getElementById("beb-nombre").value.trim();
+  const precio = Number(document.getElementById("beb-precio").value || 0);
+  if (!nombre) return;
+  await api("bebidas", "POST", { nombre, precio, activa: true });
+  document.getElementById("beb-nombre").value = "";
+  alerta("Bebida agregada");
+  await cargarAdmin();
+}
+
+async function editarBebida(id) {
+  const nombre = document.getElementById(`beb-nom-${id}`).value.trim();
+  const precio = Number(document.getElementById(`beb-pre-${id}`).value || 0);
+  if (!nombre) return;
+  await api(`bebidas?id=eq.${id}`, "PATCH", { nombre, precio });
+  alerta("Bebida actualizada");
+  await cargarAdmin();
+}
+
+async function toggleBebida(id, activa) {
+  await api(`bebidas?id=eq.${id}`, "PATCH", { activa });
+  await cargarAdmin();
+}
+
+async function eliminarBebida(id) {
+  if (!confirm("¿Eliminar esta bebida?")) return;
+  await api(`bebidas?id=eq.${id}`, "DELETE");
+  alerta("Bebida eliminada");
+  await cargarAdmin();
+}
+
+async function guardarDia(dia) {
+  const payload = {
+    dia_semana: dia,
+    activo: document.getElementById(`sem-act-${dia}`).checked,
+    plato: document.getElementById(`sem-plato-${dia}`).value.trim(),
+    descripcion: document.getElementById(`sem-desc-${dia}`).value.trim(),
+    precio: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
+    updated_at: new Date().toISOString()
+  };
+  const existe = semana.some(x => Number(x.dia_semana) === dia);
+  if (existe) await api(`menu_semanal?dia_semana=eq.${dia}`, "PATCH", payload);
+  else await api("menu_semanal", "POST", payload);
+  alerta(`Menú del ${DIAS[dia]} guardado`);
+  await cargarAdmin();
+}
+
+async function cargarDiaAHoy(dia) {
+  await guardarDia(dia);
+  await api("config_diaria?id=eq.1", "PATCH", {
+    plato_del_dia: document.getElementById(`sem-plato-${dia}`).value.trim(),
+    descripcion_plato: document.getElementById(`sem-desc-${dia}`).value.trim(),
+    precio_plato: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
+    updated_at: new Date().toISOString()
+  });
+  alerta(`Cargado ${DIAS[dia]} como menú de hoy`);
+  await cargarAdmin();
+}
+
+async function guardarConfig() {
+  const nuevaTasa = Number(Number(document.getElementById("cfg-bcv").value || 0).toFixed(2));
+  const cambioTasa = nuevaTasa !== Number(Number(config?.tasa_bcv || 0).toFixed(2));
+  await api("config_diaria?id=eq.1", "PATCH", {
+    plato_del_dia: document.getElementById("cfg-plato").value.trim(),
+    descripcion_plato: document.getElementById("cfg-desc").value.trim(),
+    precio_plato: Number(document.getElementById("cfg-precio").value || 0),
+    tasa_bcv: nuevaTasa,
+    tasa_bcv_actualizada_at: cambioTasa ? new Date().toISOString() : config.tasa_bcv_actualizada_at,
+    hora_corte: document.getElementById("cfg-corte").value.trim(),
+    hora_cierre: document.getElementById("cfg-cierre").value.trim(),
+    activo: document.getElementById("cfg-activo").value === "true",
+    datos_bancarios: document.getElementById("cfg-banco").value,
+    updated_at: new Date().toISOString()
+  });
+  alerta("Configuración guardada");
+  await init();
+}
+
+async function agregarZona() {
+  const nombre = document.getElementById("zona-nombre").value.trim();
+  const precio = Number(document.getElementById("zona-precio").value || 0);
+  if (!nombre) return;
+  await api("zonas", "POST", { nombre, precio_delivery: precio, activa: true });
+  document.getElementById("zona-nombre").value = "";
+  alerta("Urbanización agregada");
+  await cargarAdmin();
+}
+
+async function editarZona(id) {
+  const nombre = document.getElementById(`zona-nom-${id}`).value.trim();
+  const precio = Number(document.getElementById(`zona-pre-${id}`).value || 0);
+  if (!nombre) return alerta("El nombre de la urbanización no puede estar vacío.", "err");
+  await api(`zonas?id=eq.${id}`, "PATCH", { nombre, precio_delivery: precio });
+  alerta("Urbanización actualizada");
+  await cargarAdmin();
+}
+
+async function toggleZona(id, activa) {
+  await api(`zonas?id=eq.${id}`, "PATCH", { activa });
+  await cargarAdmin();
+}
+
+async function eliminarZona(id) {
+  if (!confirm("¿Eliminar esta urbanización de la base de datos?")) return;
+  try {
+    await api(`zonas?id=eq.${id}`, "DELETE");
+    alerta("Urbanización eliminada");
+    await cargarAdmin();
+  } catch (e) {
+    alerta("No se pudo eliminar (puede tener pedidos asociados). Usa Desactivar.", "err");
+  }
+}
+
+function abrirWa(tel, texto) {
+  const limpio = String(tel || "").replace(/\D/g, "");
+  const full = limpio.startsWith("58") ? limpio : (limpio.startsWith("0") ? "58" + limpio.slice(1) : limpio);
+  const url = full
+    ? `https://wa.me/${full}?text=${encodeURIComponent(texto)}`
+    : `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  window.open(url, "_blank");
+}
+
+function limpiarFiltrosPedidos() {
+  document.getElementById("filtro-estado").value = "";
+  document.getElementById("filtro-fecha").value = "";
+  cargarPedidos();
+}
+
+async function cargarPedidos() {
+  try {
+    const filtroEstado = document.getElementById("filtro-estado").value;
+    const filtroFecha = document.getElementById("filtro-fecha").value;
+    const entregas = await api("entregas?order=id.asc") || [];
+
+    let pedidosActivos = [];
+    if (filtroEstado !== "ENTREGADO") {
+      const q = filtroEstado ? `pedidos?estado=eq.${filtroEstado}&order=id.desc` : "pedidos?order=id.desc";
+      pedidosActivos = (await api(q) || []).map(p => ({
+        ...p,
+        fecha_ref: p.created_at || p.updated_at || null,
+        es_historial: false
+      }));
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
+    let pedidosEntregados = [];
+    if (filtroEstado === "" || filtroEstado === "ENTREGADO") {
+      try {
+        const hist = await api("pedidos_historial?order=entregado_at.desc") || [];
+        pedidosEntregados = hist.map(r => ({
+          id: r.pedido_original_id || r.id,
+          codigo: r.codigo,
+          cliente_nombre: r.cliente_nombre,
+          cliente_telefono: r.cliente_telefono,
+          plato: r.plato,
+          cantidad_total: r.cantidad_total,
+          total_pagar: r.total_pagar,
+          referencia_pago: r.referencia_pago,
+          estado: "ENTREGADO",
+          fecha_ref: r.entregado_at || r.created_at || null,
+          es_historial: true,
+          entregas_json: r.entregas_json || []
+        }));
+      } catch (_) {}
     }
 
-    btnRefresh.addEventListener("click", cargarMenu);
-    fechaInput.addEventListener("change", cargarMenu);
-    btnConfirmar.addEventListener("click", confirmarPedido);
+    let combinados = [...pedidosActivos, ...pedidosEntregados];
+    if (filtroFecha) {
+      combinados = combinados.filter(p => fechaIsoLocal(p.fecha_ref) === filtroFecha);
+    }
+    combinados.sort((a, b) => new Date(b.fecha_ref || 0) - new Date(a.fecha_ref || 0));
 
-    cargarMenu();
-  </script>
+    document.getElementById("tabla-pedidos").innerHTML = combinados.map(p => {
+      const msgProceso = `Hola ${p.cliente_nombre}, tu orden ${p.codigo} (${p.cantidad_total}x ${p.plato}) está EN PROCESO.`;
+      const msgEntrega = `Hola ${p.cliente_nombre}, confirmamos la ENTREGA de tu orden ${p.codigo}. ¡Gracias por preferir Vianda!`;
+      const accionesHtml = p.es_historial
+        ? `<small style="color:var(--muted);">Archivado</small>`
+        : `
+          <button class="btn ok" style="padding:5px 8px;font-size:.78rem;" onclick="checkBanco(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgProceso.replace(/'/g,"")}')">Check + WA</button>
+          <button class="btn sec" style="padding:5px 8px;font-size:.78rem;" onclick="confirmarEntrega(${p.id}, '${p.cliente_telefono.replace(/'/g,"")}', '${msgEntrega.replace(/'/g,"")}')">Entregado + WA</button>
+        `;
+      return `
+        <tr>
+          <td><strong>${p.codigo}</strong></td>
+          <td style="white-space:nowrap;">${fmtFechaHora(p.fecha_ref)}</td>
+          <td>${p.cliente_nombre}<br><small>${p.cliente_telefono}</small></td>
+          <td>${p.cantidad_total}</td>
+          <td>$${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)}</td>
+          <td>${p.referencia_pago || "-"}</td>
+          <td><span class="badge ${p.estado}">${p.estado}</span></td>
+          <td style="white-space:nowrap;display:flex;gap:5px;flex-wrap:wrap;">${accionesHtml}</td>
+        </tr>
+      `;
+    }).join("") || `<tr><td colspan="8" style="color:var(--muted);">No hay pedidos para ese filtro.</td></tr>`;
+
+    document.getElementById("comandas-imprimibles").innerHTML = combinados.map(p => {
+      const subs = p.es_historial
+        ? (Array.isArray(p.entregas_json) ? p.entregas_json : [])
+        : entregas.filter(e => e.pedido_id === p.id);
+      return `
+        <div class="comanda">
+          <div style="display:flex;justify-content:space-between;"><strong>${p.codigo}</strong><span>${p.estado}</span></div>
+          <div><strong>Fecha/Hora:</strong> ${fmtFechaHora(p.fecha_ref).replace("<br>", " ")}</div>
+          <div><strong>Cliente:</strong> ${p.cliente_nombre} (${p.cliente_telefono})</div>
+          <div><strong>Detalle:</strong> ${p.plato} × ${p.cantidad_total} | <strong>Total:</strong> $${Number(p.total_pagar).toFixed(2)}${fmtBs(p.total_pagar)} | <strong>Ref (6):</strong> ${p.referencia_pago || "-"}</div>
+          <ul style="margin:6px 0 0 18px;">
+            ${subs.map(s => `<li><strong>${s.cantidad}x</strong> — ${s.zona_nombre} ($${Number(s.precio_delivery).toFixed(2)}) — ${s.direccion || "Pickup"} ${s.referencia ? `(${s.referencia})` : ""}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    }).join("");
+
+    const syncEl = document.getElementById("admin-sync-status");
+    if (syncEl) {
+      syncEl.textContent = `Auto-refresh: cada 1 min · Última sync: ${new Date().toLocaleTimeString()}`;
+    }
+
+    try { await cargarHistorialEntregados(); } catch (_) {}
+  } catch (e) {
+    const syncEl = document.getElementById("admin-sync-status");
+    if (syncEl) syncEl.textContent = `Error al sincronizar (${new Date().toLocaleTimeString()})`;
+  }
+}
+
+async function checkBanco(id, tel, msg) {
+  await api(`pedidos?id=eq.${id}`, "PATCH", { estado: "EN_PROCESO" });
+  alerta("Pago verificado: EN_PROCESO");
+  abrirWa(tel, msg);
+  await cargarPedidos();
+}
+
+async function confirmarEntrega(id, tel, msg) {
+  const [pedido] = await api(`pedidos?id=eq.${id}`);
+  if (!pedido) return alerta("Pedido no encontrado.", "err");
+  const subs = await api(`entregas?pedido_id=eq.${id}&order=id.asc`) || [];
+
+  await api("pedidos_historial", "POST", {
+    pedido_original_id: pedido.id,
+    codigo: pedido.codigo,
+    cliente_nombre: pedido.cliente_nombre,
+    cliente_telefono: pedido.cliente_telefono,
+    plato: pedido.plato,
+    precio_unitario: pedido.precio_unitario,
+    cantidad_total: pedido.cantidad_total,
+    subtotal_comida: pedido.subtotal_comida,
+    total_delivery: pedido.total_delivery,
+    total_pagar: pedido.total_pagar,
+    referencia_pago: pedido.referencia_pago,
+    estado_final: "ENTREGADO",
+    entregas_json: subs,
+    entregado_at: new Date().toISOString()
+  });
+
+  await api(`entregas?pedido_id=eq.${id}`, "DELETE");
+  await api(`pedidos?id=eq.${id}`, "DELETE");
+
+  alerta("Pedido movido al backup de entregados");
+  abrirWa(tel, msg);
+  await cargarPedidos();
+}
+
+async function cargarHistorialEntregados() {
+  const rows = await api("pedidos_historial?order=entregado_at.desc") || [];
+  document.getElementById("count-historial").textContent = String(rows.length);
+  document.getElementById("tabla-historial").innerHTML = rows.map(r => `
+    <tr>
+      <td><strong>${r.codigo}</strong></td>
+      <td>${r.cliente_nombre}<br><small>${r.cliente_telefono}</small></td>
+      <td>${r.cantidad_total}x ${r.plato}</td>
+      <td>$${Number(r.total_pagar || 0).toFixed(2)}${fmtBs(r.total_pagar || 0)}</td>
+      <td>${r.referencia_pago || "-"}</td>
+      <td><small>${r.entregado_at ? new Date(r.entregado_at).toLocaleString() : "-"}</small></td>
+    </tr>
+  `).join("") || `<tr><td colspan="6" style="color:var(--muted);">Sin pedidos entregados en el backup.</td></tr>`;
+}
+
+init();
+</script>
 </body>
 </html>
