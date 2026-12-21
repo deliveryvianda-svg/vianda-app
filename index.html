@@ -161,7 +161,7 @@
         <div class="row">
           <div><label>Plato único del día</label><input id="cfg-plato" /></div>
           <div><label>Precio plato ($)</label><input id="cfg-precio" type="number" step="0.01" /></div>
-          <div><label>Tasa BCV (Bs. / $)</label><input id="cfg-bcv" type="number" step="0.0001" /></div>
+          <div><label>Tasa BCV (Bs. / $)</label><input id="cfg-bcv" type="number" step="0.01" /></div>
           <div><label>Corte (HH:MM)</label><input id="cfg-corte" placeholder="11:30" /></div>
           <div><label>Cierre (HH:MM)</label><input id="cfg-cierre" placeholder="18:00" /></div>
           <div><label>Estado</label>
@@ -464,7 +464,7 @@ async function init() {
     document.getElementById("status-horario").textContent = estadoHorario().texto;
     document.getElementById("banco-cliente").textContent = config.datos_bancarios || "Sin datos bancarios configurados.";
     document.getElementById("plato-precios").textContent = config.tasa_bcv
-      ? `Tasa BCV: Bs. ${Number(config.tasa_bcv).toFixed(4)} por $`
+      ? `Tasa BCV: Bs. ${Number(config.tasa_bcv).toFixed(2)} por $`
       : "Configura la tasa BCV en Admin para mostrar Bs.";
 
     renderBebidasCliente();
@@ -666,7 +666,7 @@ async function cargarAdmin() {
   await init();
   document.getElementById("cfg-plato").value = config.plato_del_dia;
   document.getElementById("cfg-precio").value = config.precio_plato;
-  document.getElementById("cfg-bcv").value = config.tasa_bcv || 0;
+  document.getElementById("cfg-bcv").value = config.tasa_bcv ? Number(config.tasa_bcv).toFixed(2) : "0.00";
   document.getElementById("cfg-corte").value = config.hora_corte || "11:30";
   document.getElementById("cfg-cierre").value = config.hora_cierre || "18:00";
   document.getElementById("cfg-activo").value = String(config.activo);
@@ -775,8 +775,8 @@ async function cargarDiaAHoy(dia) {
 }
 
 async function guardarConfig() {
-  const nuevaTasa = Number(document.getElementById("cfg-bcv").value || 0);
-  const cambioTasa = nuevaTasa !== Number(config?.tasa_bcv || 0);
+  const nuevaTasa = Number(Number(document.getElementById("cfg-bcv").value || 0).toFixed(2));
+  const cambioTasa = nuevaTasa !== Number(Number(config?.tasa_bcv || 0).toFixed(2));
   await api("config_diaria?id=eq.1", "PATCH", {
     plato_del_dia: document.getElementById("cfg-plato").value.trim(),
     descripcion_plato: document.getElementById("cfg-desc").value.trim(),
