@@ -59,6 +59,7 @@
     .totales { background:#faf7f2; border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; }
     .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:.75rem; font-weight:700; }
     .badge-agotado { background:#fdecea; color:var(--brand); border:1px solid #f2c5c1; margin-left:6px; }
+    .code-pill { display:inline-block; font-family:monospace; font-size:.78rem; background:#f1eee9; border:1px solid var(--line); padding:2px 6px; border-radius:6px; color:var(--ink); }
     .PENDIENTE_PAGO { background:#fff3cd; color:var(--warn); }
     .EN_PROCESO { background:#d4edda; color:var(--ok); }
     .ENTREGADO { background:#dbeafe; color:#1d4ed8; }
@@ -174,10 +175,35 @@
         <button class="btn sec" onclick="salirAdmin()">Cerrar sesión Admin</button>
       </div>
 
+      <!-- 1. CATÁLOGO MAESTRO (FUENTE ÚNICA) -->
+      <div class="card no-print">
+        <h3 style="margin-top:0;">Catálogo de platos (código único de 6 caracteres)</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <div><label>Código (6 alfanum.)</label><input id="cat-codigo" maxlength="6" placeholder="Ej. POL101" style="text-transform:uppercase;font-family:monospace;" /></div>
+          <div><label>Nombre del plato</label><input id="cat-nombre" placeholder="Ej. Pollo alla Campestre" /></div>
+          <div><label>Precio base ($)</label><input id="cat-precio" type="number" step="0.01" value="8.00" /></div>
+          <div style="align-self:end;"><button class="btn" onclick="agregarCatalogo()">Guardar en catálogo</button></div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label>Descripción base</label>
+          <input id="cat-desc" placeholder="Ingredientes, contorno..." />
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Código</th><th>Nombre</th><th>Descripción</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
+            <tbody id="tabla-catalogo"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2. CONFIGURACIÓN DEL DÍA -->
       <div class="card no-print">
         <h3>Configuración del día</h3>
         <div class="row">
-          <div><label>Plato único del día</label><input id="cfg-plato" /></div>
+          <div>
+            <label>Plato único del día (desde catálogo)</label>
+            <select id="cfg-codigo" onchange="sincronizarCamposDesdeCatalogo('cfg')"></select>
+          </div>
           <div><label>Precio plato ($)</label><input id="cfg-precio" type="number" step="0.01" /></div>
           <div><label>Tasa BCV (Bs. / $)</label><input id="cfg-bcv" type="number" step="0.01" /></div>
           <div><label>Corte (HH:MM)</label><input id="cfg-corte" placeholder="11:30" /></div>
@@ -188,6 +214,10 @@
               <option value="false">Cerrado manual</option>
             </select>
           </div>
+        </div>
+        <div style="margin-top:10px;">
+          <label>Nombre mostrado</label>
+          <input id="cfg-plato" readonly style="background:#f7f5f2;" />
         </div>
         <div style="margin-top:10px;">
           <label>Descripción del plato</label>
@@ -203,6 +233,7 @@
         </div>
       </div>
 
+      <!-- 3. INVENTARIO DEL DÍA -->
       <div class="card no-print">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <div>
@@ -215,7 +246,10 @@
           </div>
         </div>
         <div class="row" style="margin-bottom:10px;">
-          <div><label>Nombre plato inventario</label><input id="inv-nombre" placeholder="Ej. Pollo alla Campestre" /></div>
+          <div>
+            <label>Plato del catálogo</label>
+            <select id="inv-codigo" onchange="sincronizarCamposDesdeCatalogo('inv')"></select>
+          </div>
           <div><label>Precio ($)</label><input id="inv-precio" type="number" step="0.01" value="8.00" /></div>
           <div><label>Existencia inicial</label><input id="inv-stock" type="number" min="0" value="20" /></div>
           <div style="align-self:end;"><button class="btn" onclick="crearPlatoInventario()">Cargar existencia</button></div>
@@ -224,6 +258,7 @@
           <table>
             <thead>
               <tr>
+                <th>Código</th>
                 <th>Plato</th>
                 <th>Fecha</th>
                 <th>Existencia inicial</th>
@@ -238,16 +273,18 @@
         </div>
       </div>
 
+      <!-- 4. PROGRAMACIÓN SEMANAL -->
       <div class="card no-print">
         <h3>Programación semanal (Lunes–Domingo)</h3>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>Activo</th><th>Día</th><th>Plato</th><th>Descripción</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Activo</th><th>Día</th><th>Plato (catálogo)</th><th>Descripción</th><th>Precio ($)</th><th>Acciones</th></tr></thead>
             <tbody id="tabla-semana"></tbody>
           </table>
         </div>
       </div>
 
+      <!-- 5. BEBIDAS -->
       <div class="card no-print">
         <h3>Bebidas</h3>
         <div class="row" style="margin-bottom:10px;">
@@ -263,6 +300,7 @@
         </div>
       </div>
 
+      <!-- 6. URBANIZACIONES -->
       <div class="card no-print">
         <h3>Urbanizaciones habilitadas de despacho</h3>
         <div class="row" style="margin-bottom:10px;">
@@ -288,6 +326,7 @@
         </details>
       </div>
 
+      <!-- 7. PEDIDOS Y COMANDAS -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
@@ -350,12 +389,13 @@ const SUPABASE_KEY = "sb_publishable_ZMvl_DBLrDyMk-hRj3A9vg_5ThDBRaE";
 const DIAS = { 1:"Lunes", 2:"Martes", 3:"Miércoles", 4:"Jueves", 5:"Viernes", 6:"Sábado", 7:"Domingo" };
 
 let config = null;
+let catalogo = [];
 let zonas = [];
 let semana = [];
 let bebidas = [];
 let menuPublico = [];
 let inventarioAdmin = [];
-let platoActivo = { id:null, nombre:"", descripcion:"", precio:0, etiqueta:"Hoy", dia:0, agotado:false };
+let platoActivo = { id:null, codigo:"", nombre:"", descripcion:"", precio:0, etiqueta:"Hoy", dia:0, agotado:false };
 let adminRefreshTimer = null;
 let adminAutenticado = false;
 let intentosFallidos = 0;
@@ -422,14 +462,54 @@ async function rpc(fnName, params) {
   return res.json();
 }
 
-function buscarEstadoPublico(nombrePlato) {
+function opcionesCatalogoHtml(selectedCodigo = "", placeholder = "-- Selecciona plato --") {
+  const activos = catalogo.filter(c => c.activo !== false);
+  const opts = activos.map(c => {
+    const sel = String(c.codigo) === String(selectedCodigo) ? "selected" : "";
+    return `<option value="${c.codigo}" ${sel}>${c.codigo} — ${c.nombre}</option>`;
+  }).join("");
+  return `<option value="">${placeholder}</option>` + opts;
+}
+
+function buscarCatalogoPorCodigo(codigo) {
+  if (!codigo) return null;
+  return catalogo.find(c => String(c.codigo).toUpperCase() === String(codigo).toUpperCase()) || null;
+}
+
+function buscarEstadoPublico(nombrePlato, codigoPlato = "") {
+  if (!menuPublico.length) return null;
+  if (codigoPlato) {
+    const byCode = menuPublico.find(m => m.plato_codigo && String(m.plato_codigo).toUpperCase() === String(codigoPlato).toUpperCase());
+    if (byCode) return byCode;
+  }
   const norm = String(nombrePlato || "").trim().toLowerCase();
-  if (!norm || !menuPublico.length) return null;
+  if (!norm) return null;
   return menuPublico.find(m => String(m.nombre || "").trim().toLowerCase() === norm) || null;
 }
 
+function sincronizarCamposDesdeCatalogo(prefijo) {
+  const sel = document.getElementById(`${prefijo}-codigo`);
+  const item = buscarCatalogoPorCodigo(sel.value);
+  if (!item) return;
+  if (prefijo === "cfg") {
+    document.getElementById("cfg-plato").value = item.nombre;
+    document.getElementById("cfg-desc").value = item.descripcion || "";
+    document.getElementById("cfg-precio").value = Number(item.precio_base || 0).toFixed(2);
+  } else if (prefijo === "inv") {
+    document.getElementById("inv-precio").value = Number(item.precio_base || 0).toFixed(2);
+  }
+}
+
+function sincronizarDiaDesdeCatalogo(dia) {
+  const sel = document.getElementById(`sem-cod-${dia}`);
+  const item = buscarCatalogoPorCodigo(sel.value);
+  if (!item) return;
+  document.getElementById(`sem-desc-${dia}`).value = item.descripcion || "";
+  document.getElementById(`sem-precio-${dia}`).value = Number(item.precio_base || 0).toFixed(2);
+}
+
 function diasActivosSemana() {
-  return semana.filter(s => (s.activo ?? true) && (s.plato || "").trim().length > 0);
+  return semana.filter(s => (s.activo ?? true) && ((s.plato_codigo || "").trim().length > 0 || (s.plato || "").trim().length > 0));
 }
 
 function renderSemanaCliente() {
@@ -453,14 +533,18 @@ function renderSemanaCliente() {
   bloque.style.display = "block";
   const diaSel = Number(selDia.value || 0);
   box.innerHTML = activos.map(d => {
-    const pub = buscarEstadoPublico(d.plato);
+    const cat = buscarCatalogoPorCodigo(d.plato_codigo);
+    const nombre = cat?.nombre || d.plato || "";
+    const desc = d.descripcion || cat?.descripcion || "";
+    const precio = Number(d.precio ?? cat?.precio_base ?? 0);
+    const pub = buscarEstadoPublico(nombre, d.plato_codigo);
     const agotado = Boolean(pub?.agotado);
     return `
       <div class="dia-card ${diaSel === Number(d.dia_semana) ? "activo" : ""}">
         <div>
-          <strong>${DIAS[d.dia_semana]} — $${Number(d.precio || 0).toFixed(2)}</strong>
-          <div style="font-weight:600;margin-top:2px;">${d.plato} ${agotado ? '<span class="badge badge-agotado">Agotado</span>' : ""}</div>
-          <small style="color:var(--muted);">${d.descripcion || ""}</small>
+          <strong>${DIAS[d.dia_semana]} — $${precio.toFixed(2)}</strong>
+          <div style="font-weight:600;margin-top:2px;">${nombre} ${agotado ? '<span class="badge badge-agotado">Agotado</span>' : ""}</div>
+          <small style="color:var(--muted);">${desc}</small>
         </div>
         <button type="button" class="btn sec" style="padding:6px 8px;font-size:.78rem;" ${agotado ? "disabled" : ""} onclick="seleccionarDiaPedido(${d.dia_semana})">${agotado ? "Agotado" : "Pedir"}</button>
       </div>
@@ -517,12 +601,16 @@ function aplicarDiaSeleccionado() {
   const dia = Number(document.getElementById("cli-dia").value || 0);
   if (!config) return;
   if (dia === 0) {
-    const pub = buscarEstadoPublico(config.plato_del_dia);
+    const cat = buscarCatalogoPorCodigo(config.plato_codigo);
+    const nombre = cat?.nombre || config.plato_del_dia;
+    const codigo = config.plato_codigo || "";
+    const pub = buscarEstadoPublico(nombre, codigo);
     platoActivo = {
       id: pub?.id || null,
-      nombre: config.plato_del_dia,
-      descripcion: config.descripcion_plato || "",
-      precio: Number(config.precio_plato || 0),
+      codigo,
+      nombre,
+      descripcion: config.descripcion_plato || cat?.descripcion || "",
+      precio: Number(config.precio_plato ?? cat?.precio_base ?? 0),
       etiqueta: "Hoy",
       dia: 0,
       agotado: Boolean(pub?.agotado)
@@ -533,12 +621,16 @@ function aplicarDiaSeleccionado() {
       document.getElementById("cli-dia").value = "0";
       return aplicarDiaSeleccionado();
     }
-    const pub = buscarEstadoPublico(item.plato);
+    const cat = buscarCatalogoPorCodigo(item.plato_codigo);
+    const nombre = cat?.nombre || item.plato;
+    const codigo = item.plato_codigo || "";
+    const pub = buscarEstadoPublico(nombre, codigo);
     platoActivo = {
       id: pub?.id || null,
-      nombre: item.plato,
-      descripcion: item.descripcion || config.descripcion_plato || "",
-      precio: Number(item.precio ?? config.precio_plato ?? 0),
+      codigo,
+      nombre,
+      descripcion: item.descripcion || cat?.descripcion || config.descripcion_plato || "",
+      precio: Number(item.precio ?? cat?.precio_base ?? config.precio_plato ?? 0),
       etiqueta: DIAS[dia],
       dia,
       agotado: Boolean(pub?.agotado)
@@ -572,6 +664,7 @@ async function init() {
   try {
     const cfgRows = await api("config_diaria?id=eq.1");
     config = cfgRows[0];
+    try { catalogo = await api("catalogo_platos?order=codigo.asc") || []; } catch (_) { catalogo = []; }
     zonas = await api("zonas?order=nombre.asc");
     try { semana = await api("menu_semanal?order=dia_semana.asc"); } catch (_) { semana = []; }
     try { bebidas = await api("bebidas?order=nombre.asc"); } catch (_) { bebidas = []; }
@@ -725,10 +818,24 @@ async function enviarPedido() {
     : `${platoActivo.nombre} (${platoActivo.etiqueta})`;
 
   let stockDescontado = false;
+  let platoIdDescontado = platoActivo.id;
   try {
-    if (platoActivo.id) {
+    if (!platoIdDescontado) {
+      const hoy = fechaIsoLocal(new Date().toISOString());
+      if (platoActivo.codigo) {
+        const rows = await api(`platos_dia?fecha_menu=eq.${hoy}&plato_codigo=eq.${platoActivo.codigo}&activo=eq.true`) || [];
+        if (rows[0]) platoIdDescontado = rows[0].id;
+      }
+      if (!platoIdDescontado) {
+        const rows = await api(`menu_publico?fecha_menu=eq.${hoy}`) || [];
+        const match = rows.find(r => String(r.nombre || "").trim().toLowerCase() === String(platoActivo.nombre || "").trim().toLowerCase());
+        if (match) platoIdDescontado = match.id;
+      }
+    }
+
+    if (platoIdDescontado) {
       const ok = await rpc("descontar_stock_plato", {
-        p_plato_id: platoActivo.id,
+        p_plato_id: platoIdDescontado,
         p_cantidad: cantTotal
       });
       if (!ok) {
@@ -779,8 +886,8 @@ async function enviarPedido() {
       <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
     `;
   } catch (e) {
-    if (stockDescontado && platoActivo.id) {
-      try { await rpc("reintegrar_stock_plato", { p_plato_id: platoActivo.id, p_cantidad: cantTotal }); } catch (_) {}
+    if (stockDescontado && platoIdDescontado) {
+      try { await rpc("reintegrar_stock_plato", { p_plato_id: platoIdDescontado, p_cantidad: cantTotal }); } catch (_) {}
     }
     alerta("No se pudo guardar el pedido: " + e.message, "err");
   }
@@ -834,6 +941,39 @@ function filaZonaHtml(z) {
   `;
 }
 
+async function agregarCatalogo() {
+  const codigo = document.getElementById("cat-codigo").value.trim().toUpperCase();
+  const nombre = document.getElementById("cat-nombre").value.trim();
+  const descripcion = document.getElementById("cat-desc").value.trim();
+  const precio_base = Number(document.getElementById("cat-precio").value || 0);
+  if (!/^[A-Z0-9]{6}$/.test(codigo)) return alerta("El código debe tener exactamente 6 caracteres alfanuméricos (A-Z, 0-9).", "err");
+  if (!nombre) return alerta("Indica el nombre del plato.", "err");
+  try {
+    await api("catalogo_platos", "POST", { codigo, nombre, descripcion, precio_base, activo: true });
+    document.getElementById("cat-codigo").value = "";
+    document.getElementById("cat-nombre").value = "";
+    document.getElementById("cat-desc").value = "";
+    alerta(`Plato ${codigo} guardado en catálogo`);
+    await cargarAdmin();
+  } catch (e) {
+    alerta("No se pudo guardar en catálogo: " + e.message, "err");
+  }
+}
+
+async function editarCatalogo(codigo) {
+  const nombre = document.getElementById(`cat-nom-${codigo}`).value.trim();
+  const descripcion = document.getElementById(`cat-desc-${codigo}`).value.trim();
+  const precio_base = Number(document.getElementById(`cat-pre-${codigo}`).value || 0);
+  if (!nombre) return;
+  try {
+    await api(`catalogo_platos?codigo=eq.${codigo}`, "PATCH", { nombre, descripcion, precio_base });
+    alerta(`Plato ${codigo} actualizado`);
+    await cargarAdmin();
+  } catch (e) {
+    alerta("No se pudo actualizar: " + e.message, "err");
+  }
+}
+
 async function cargarInventarioAdmin() {
   const fechaInput = document.getElementById("inv-fecha");
   if (!fechaInput.value) fechaInput.value = fechaIsoLocal(new Date().toISOString());
@@ -843,8 +983,10 @@ async function cargarInventarioAdmin() {
     tbody.innerHTML = inventarioAdmin.map(item => {
       const saldo = Number(item.stock_inicial || 0) - Number(item.stock_vendido || 0);
       const agotado = saldo <= 0;
+      const codeHtml = item.plato_codigo ? `<span class="code-pill">${item.plato_codigo}</span>` : `<small style="color:var(--muted);">—</small>`;
       return `
         <tr>
+          <td>${codeHtml}</td>
           <td><strong>${item.nombre}</strong></td>
           <td>${item.fecha_menu}</td>
           <td style="width:120px;"><input id="inv-stock-${item.id}" type="number" min="0" value="${Number(item.stock_inicial || 0)}" /></td>
@@ -854,21 +996,31 @@ async function cargarInventarioAdmin() {
           <td><button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="guardarExistenciaInventario('${item.id}')">Guardar</button></td>
         </tr>
       `;
-    }).join("") || `<tr><td colspan="7" style="color:var(--muted);">Sin existencias cargadas para esta fecha.</td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="color:var(--muted);">Sin existencias cargadas para esta fecha.</td></tr>`;
   } catch (_) {
-    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">Verifica políticas RLS para lectura de platos_dia por el admin.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">Verifica políticas RLS para lectura de platos_dia por el admin.</td></tr>`;
   }
 }
 
 async function crearPlatoInventario() {
   const fecha = document.getElementById("inv-fecha").value || fechaIsoLocal(new Date().toISOString());
-  const nombre = document.getElementById("inv-nombre").value.trim();
-  const precio = Number(document.getElementById("inv-precio").value || 0);
+  const plato_codigo = document.getElementById("inv-codigo").value;
+  const cat = buscarCatalogoPorCodigo(plato_codigo);
+  if (!cat) return alerta("Selecciona un plato del catálogo.", "err");
+  const precio = Number(document.getElementById("inv-precio").value || cat.precio_base || 0);
   const stockInicial = Math.max(0, parseInt(document.getElementById("inv-stock").value || "0", 10));
-  if (!nombre) return alerta("Indica el nombre del plato para el inventario.", "err");
   try {
-    await api("platos_dia", "POST", { nombre, precio, fecha_menu: fecha, stock_inicial: stockInicial, stock_vendido: 0, activo: true });
-    document.getElementById("inv-nombre").value = "";
+    await api("platos_dia", "POST", {
+      plato_codigo: cat.codigo,
+      nombre: cat.nombre,
+      descripcion: cat.descripcion || "",
+      precio,
+      fecha_menu: fecha,
+      stock_inicial: stockInicial,
+      stock_vendido: 0,
+      activo: true
+    });
+    document.getElementById("inv-codigo").value = "";
     alerta("Existencia cargada en inventario");
     await cargarInventarioAdmin();
     await init();
@@ -892,7 +1044,20 @@ async function guardarExistenciaInventario(id) {
 async function cargarAdmin() {
   if (!adminAutenticado) return;
   await init();
-  document.getElementById("cfg-plato").value = config.plato_del_dia;
+
+  document.getElementById("tabla-catalogo").innerHTML = catalogo.map(c => `
+    <tr>
+      <td><span class="code-pill">${c.codigo}</span></td>
+      <td><input id="cat-nom-${c.codigo}" value="${(c.nombre || "").replace(/"/g,'&quot;')}" /></td>
+      <td><input id="cat-desc-${c.codigo}" value="${(c.descripcion || "").replace(/"/g,'&quot;')}" /></td>
+      <td style="width:95px;"><input id="cat-pre-${c.codigo}" type="number" step="0.01" value="${Number(c.precio_base || 0)}" /></td>
+      <td><button class="btn ok" style="padding:6px 9px;font-size:.8rem;" onclick="editarCatalogo('${c.codigo}')">Guardar</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="5" style="color:var(--muted);">Sin platos en el catálogo.</td></tr>`;
+
+  document.getElementById("cfg-codigo").innerHTML = opcionesCatalogoHtml(config.plato_codigo || "");
+  document.getElementById("inv-codigo").innerHTML = opcionesCatalogoHtml("");
+  document.getElementById("cfg-plato").value = config.plato_del_dia || "";
   document.getElementById("cfg-precio").value = config.precio_plato;
   document.getElementById("cfg-bcv").value = config.tasa_bcv ? Number(config.tasa_bcv).toFixed(2) : "0.00";
   document.getElementById("cfg-corte").value = config.hora_corte || "11:30";
@@ -905,13 +1070,13 @@ async function cargarAdmin() {
     : "";
 
   document.getElementById("tabla-semana").innerHTML = [1,2,3,4,5,6,7].map(dia => {
-    const d = semana.find(x => Number(x.dia_semana) === dia) || { dia_semana: dia, plato: "", descripcion: "", precio: 0, activo: false };
+    const d = semana.find(x => Number(x.dia_semana) === dia) || { dia_semana: dia, plato_codigo: "", plato: "", descripcion: "", precio: 0, activo: false };
     const checked = d.activo ? "checked" : "";
     return `
       <tr>
         <td style="width:65px;text-align:center;"><input type="checkbox" id="sem-act-${dia}" ${checked} style="width:auto;" /></td>
         <td><strong>${DIAS[dia]}</strong></td>
-        <td><input id="sem-plato-${dia}" value="${(d.plato || "").replace(/"/g,'&quot;')}" placeholder="Sin menú" /></td>
+        <td><select id="sem-cod-${dia}" onchange="sincronizarDiaDesdeCatalogo(${dia})">${opcionesCatalogoHtml(d.plato_codigo || "")}</select></td>
         <td><input id="sem-desc-${dia}" value="${(d.descripcion || "").replace(/"/g,'&quot;')}" placeholder="Ingredientes, contorno..." /></td>
         <td style="width:95px;"><input id="sem-precio-${dia}" type="number" step="0.01" value="${Number(d.precio || 0)}" /></td>
         <td style="white-space:nowrap;">
@@ -976,10 +1141,13 @@ async function eliminarBebida(id) {
 }
 
 async function guardarDia(dia) {
+  const plato_codigo = document.getElementById(`sem-cod-${dia}`).value;
+  const cat = buscarCatalogoPorCodigo(plato_codigo);
   const payload = {
     dia_semana: dia,
     activo: document.getElementById(`sem-act-${dia}`).checked,
-    plato: document.getElementById(`sem-plato-${dia}`).value.trim(),
+    plato_codigo: cat ? cat.codigo : null,
+    plato: cat ? cat.nombre : "",
     descripcion: document.getElementById(`sem-desc-${dia}`).value.trim(),
     precio: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
     updated_at: new Date().toISOString()
@@ -993,8 +1161,11 @@ async function guardarDia(dia) {
 
 async function cargarDiaAHoy(dia) {
   await guardarDia(dia);
+  const plato_codigo = document.getElementById(`sem-cod-${dia}`).value;
+  const cat = buscarCatalogoPorCodigo(plato_codigo);
   await api("config_diaria?id=eq.1", "PATCH", {
-    plato_del_dia: document.getElementById(`sem-plato-${dia}`).value.trim(),
+    plato_codigo: cat ? cat.codigo : null,
+    plato_del_dia: cat ? cat.nombre : "",
     descripcion_plato: document.getElementById(`sem-desc-${dia}`).value.trim(),
     precio_plato: Number(document.getElementById(`sem-precio-${dia}`).value || 0),
     updated_at: new Date().toISOString()
@@ -1004,10 +1175,13 @@ async function cargarDiaAHoy(dia) {
 }
 
 async function guardarConfig() {
+  const plato_codigo = document.getElementById("cfg-codigo").value;
+  const cat = buscarCatalogoPorCodigo(plato_codigo);
   const nuevaTasa = Number(Number(document.getElementById("cfg-bcv").value || 0).toFixed(2));
   const cambioTasa = nuevaTasa !== Number(Number(config?.tasa_bcv || 0).toFixed(2));
   await api("config_diaria?id=eq.1", "PATCH", {
-    plato_del_dia: document.getElementById("cfg-plato").value.trim(),
+    plato_codigo: cat ? cat.codigo : config.plato_codigo,
+    plato_del_dia: cat ? cat.nombre : document.getElementById("cfg-plato").value.trim(),
     descripcion_plato: document.getElementById("cfg-desc").value.trim(),
     precio_plato: Number(document.getElementById("cfg-precio").value || 0),
     tasa_bcv: nuevaTasa,
