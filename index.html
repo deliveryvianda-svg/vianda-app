@@ -240,10 +240,9 @@
           <h3 style="margin:0;">Pedidos, Check Bancario y Entrega</h3>
           <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="filtro-estado" onchange="cargarPedidos()">
-              <option value="">Todos</option>
+              <option value="">Todos (activos)</option>
               <option value="PENDIENTE_PAGO">Pendiente pago</option>
               <option value="EN_PROCESO">En proceso</option>
-              <option value="ENTREGADO">Entregado</option>
               <option value="DESPACHADO">Despachado</option>
             </select>
             <button class="btn sec" onclick="cargarPedidos()">Actualizar</button>
@@ -260,6 +259,16 @@
 
         <h3 style="margin-top:20px;">Comandas para imprimir</h3>
         <div id="comandas-imprimibles"></div>
+
+        <details class="archivo no-print" style="margin-top:20px;" ontoggle="if(this.open) cargarHistorialEntregados()">
+          <summary>Backup / Historial de pedidos entregados (<span id="count-historial">0</span>)</summary>
+          <div style="overflow-x:auto;margin-top:10px;">
+            <table>
+              <thead><tr><th>Código</th><th>Cliente</th><th>Detalle</th><th>Total</th><th>Ref (6)</th><th>Entregado</th></tr></thead>
+              <tbody id="tabla-historial"></tbody>
+            </table>
+          </div>
+        </details>
       </div>
     </div>
   </section>
@@ -838,6 +847,8 @@ async function cargarPedidos() {
       </div>
     `;
   }).join("");
+
+  try { await cargarHistorialEntregados(); } catch (_) {}
 }
 
 async function checkBanco(id, tel, msg) {
@@ -848,10 +859,48 @@ async function checkBanco(id, tel, msg) {
 }
 
 async function confirmarEntrega(id, tel, msg) {
-  await api(`pedidos?id=eq.${id}`, "PATCH", { estado: "ENTREGADO" });
-  alerta("Entrega confirmada: ENTREGADO");
+  const [pedido] = await api(`pedidos?id=eq.${id}`);
+  if (!pedido) return alerta("Pedido no encontrado.", "err");
+  const subs = await api(`entregas?pedido_id=eq.${id}&order=id.asc`) || [];
+
+  await api("pedidos_historial", "POST", {
+    pedido_original_id: pedido.id,
+    codigo: pedido.codigo,
+    cliente_nombre: pedido.cliente_nombre,
+    cliente_telefono: pedido.cliente_telefono,
+    plato: pedido.plato,
+    precio_unitario: pedido.precio_unitario,
+    cantidad_total: pedido.cantidad_total,
+    subtotal_comida: pedido.subtotal_comida,
+    total_delivery: pedido.total_delivery,
+    total_pagar: pedido.total_pagar,
+    referencia_pago: pedido.referencia_pago,
+    estado_final: "ENTREGADO",
+    entregas_json: subs,
+    entregado_at: new Date().toISOString()
+  });
+
+  await api(`entregas?pedido_id=eq.${id}`, "DELETE");
+  await api(`pedidos?id=eq.${id}`, "DELETE");
+
+  alerta("Pedido movido al backup de entregados");
   abrirWa(tel, msg);
   await cargarPedidos();
+}
+
+async function cargarHistorialEntregados() {
+  const rows = await api("pedidos_historial?order=entregado_at.desc") || [];
+  document.getElementById("count-historial").textContent = String(rows.length);
+  document.getElementById("tabla-historial").innerHTML = rows.map(r => `
+    <tr>
+      <td><strong>${r.codigo}</strong></td>
+      <td>${r.cliente_nombre}<br><small>${r.cliente_telefono}</small></td>
+      <td>${r.cantidad_total}x ${r.plato}</td>
+      <td>$${Number(r.total_pagar || 0).toFixed(2)}${fmtBs(r.total_pagar || 0)}</td>
+      <td>${r.referencia_pago || "-"}</td>
+      <td><small>${r.entregado_at ? new Date(r.entregado_at).toLocaleString() : "-"}</small></td>
+    </tr>
+  `).join("") || `<tr><td colspan="6" style="color:var(--muted);">Sin pedidos entregados en el backup.</td></tr>`;
 }
 
 init();
