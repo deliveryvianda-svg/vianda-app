@@ -95,15 +95,7 @@
         <div id="plato-desc" style="color:var(--ink);margin-top:4px;font-size:.95rem;"></div>
         <div id="plato-precios" style="color:var(--muted);margin-top:4px;font-size:.88rem;"></div>
       </div>
-      <div style="width:190px;">
-        <label>Buscar orden (#VD-...)</label>
-        <div style="display:flex;gap:6px;">
-          <input id="buscar-codigo" placeholder="VD-001" />
-          <button class="btn sec" onclick="buscarOrden()">Ver</button>
-        </div>
-      </div>
     </div>
-    <div id="orden-consultada" style="margin-top:10px;"></div>
 
     <!-- MENÚ SEMANAL: SOLO DÍAS ACTIVOS -->
     <div id="bloque-semana" style="margin-top:14px;">
@@ -607,16 +599,6 @@ async function enviarPedido() {
   } catch (e) {
     alerta("No se pudo guardar el pedido: " + e.message, "err");
   }
-}
-
-async function buscarOrden() {
-  const cod = document.getElementById("buscar-codigo").value.trim().toUpperCase();
-  if (!cod) return;
-  const rows = await api(`pedidos?codigo=eq.${encodeURIComponent(cod)}`);
-  const box = document.getElementById("orden-consultada");
-  if (!rows.length) return box.innerHTML = `<div class="msg err">No se encontró ${cod}</div>`;
-  const p = rows[0];
-  box.innerHTML = `<div class="msg ok">${p.codigo} — ${p.cliente_nombre} — <span class="badge ${p.estado}">${p.estado}</span></div>`;
 }
 
 function entrarAdmin() {
