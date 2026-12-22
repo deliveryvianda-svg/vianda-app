@@ -1359,33 +1359,37 @@ async function checkBanco(id, tel, msg) {
 }
 
 async function confirmarEntrega(id, tel, msg) {
-  const [pedido] = await api(`pedidos?id=eq.${id}`);
-  if (!pedido) return alerta("Pedido no encontrado.", "err");
-  const subs = await api(`entregas?pedido_id=eq.${id}&order=id.asc`) || [];
+  try {
+    const [pedido] = await api(`pedidos?id=eq.${id}`);
+    if (!pedido) return alerta("Pedido no encontrado.", "err");
+    const subs = await api(`entregas?pedido_id=eq.${id}&order=id.asc`) || [];
 
-  await api("pedidos_historial", "POST", {
-    pedido_original_id: pedido.id,
-    codigo: pedido.codigo,
-    cliente_nombre: pedido.cliente_nombre,
-    cliente_telefono: pedido.cliente_telefono,
-    plato: pedido.plato,
-    precio_unitario: pedido.precio_unitario,
-    cantidad_total: pedido.cantidad_total,
-    subtotal_comida: pedido.subtotal_comida,
-    total_delivery: pedido.total_delivery,
-    total_pagar: pedido.total_pagar,
-    referencia_pago: pedido.referencia_pago,
-    estado_final: "ENTREGADO",
-    entregas_json: subs,
-    entregado_at: new Date().toISOString()
-  });
+    await api("pedidos_historial", "POST", {
+      pedido_original_id: pedido.id,
+      codigo: pedido.codigo,
+      cliente_nombre: pedido.cliente_nombre,
+      cliente_telefono: pedido.cliente_telefono,
+      plato: pedido.plato,
+      precio_unitario: pedido.precio_unitario,
+      cantidad_total: pedido.cantidad_total,
+      subtotal_comida: pedido.subtotal_comida,
+      total_delivery: pedido.total_delivery,
+      total_pagar: pedido.total_pagar,
+      referencia_pago: pedido.referencia_pago,
+      estado_final: "ENTREGADO",
+      entregas_json: subs,
+      entregado_at: new Date().toISOString()
+    });
 
-  await api(`entregas?pedido_id=eq.${id}`, "DELETE");
-  await api(`pedidos?id=eq.${id}`, "DELETE");
+    await api(`entregas?pedido_id=eq.${id}`, "DELETE");
+    await api(`pedidos?id=eq.${id}`, "DELETE");
 
-  alerta("Pedido movido al backup de entregados");
-  abrirWa(tel, msg);
-  await cargarPedidos();
+    alerta("Pedido movido al backup de entregados");
+    abrirWa(tel, msg);
+    await cargarPedidos();
+  } catch (e) {
+    alerta("Error al marcar entregado: " + e.message, "err");
+  }
 }
 
 async function cargarHistorialEntregados() {
