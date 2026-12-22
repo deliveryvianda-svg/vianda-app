@@ -833,20 +833,25 @@ async function enviarPedido() {
       }
     }
 
-    if (platoIdDescontado) {
-      const ok = await rpc("descontar_stock_plato", {
-        p_plato_id: platoIdDescontado,
-        p_cantidad: cantTotal
-      });
-      if (!ok) {
-        await init();
-        const msg = "No hay disponibilidad suficiente para esa cantidad. Intenta con menos unidades.";
-        alerta(msg, "err");
-        alert(msg);
-        return;
-      }
-      stockDescontado = true;
+    if (!platoIdDescontado) {
+      const msg = "Este plato no tiene inventario configurado para hoy. No se puede procesar el pedido.";
+      alerta(msg, "err");
+      alert(msg);
+      return;
     }
+
+    const ok = await rpc("descontar_stock_plato", {
+      p_plato_id: platoIdDescontado,
+      p_cantidad: cantTotal
+    });
+    if (!ok) {
+      await init();
+      const msg = "No hay disponibilidad suficiente para esa cantidad. Intenta con menos unidades.";
+      alerta(msg, "err");
+      alert(msg);
+      return;
+    }
+    stockDescontado = true;
 
     const payloadPedido = {
       codigo,
