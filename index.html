@@ -878,12 +878,18 @@ async function enviarPedido() {
     }));
     await api("entregas", "POST", entregasPayload);
 
+    const entregasResumen = entregas
+      .map(e => `${e.cantidad}x ${e.zona_nombre}${e.hora_entrega ? ` (${e.hora_entrega})` : ""}`)
+      .join(" · ");
+
     document.getElementById("form-pedido").style.display = "none";
     const conf = document.getElementById("confirmacion-pago");
     conf.style.display = "block";
     conf.innerHTML = `
       <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
-      <p><strong>Detalle:</strong> ${platoTexto}</p>
+      <p><strong>Cantidad:</strong> ${cantTotal} ${cantTotal === 1 ? "unidad" : "unidades"}</p>
+      <p><strong>Detalle:</strong> ${cantTotal}x ${platoTexto}</p>
+      <p><strong>Entregas:</strong> ${entregasResumen}</p>
       <p><strong>Referencia (6 dígitos):</strong> ${ref}</p>
       <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
       <p><strong>Coordenadas bancarias (Pago Móvil):</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
