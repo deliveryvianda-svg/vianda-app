@@ -878,23 +878,23 @@ async function enviarPedido() {
     }));
     await api("entregas", "POST", entregasPayload);
 
-   const entregasResumen = entregas
-  .map(e => `${e.zona_nombre}${e.hora_entrega ? ` (${e.hora_entrega})` : ""}`)
-  .join(" · ");
+    const entregasResumen = entregas
+      .map(e => `${e.zona_nombre}${e.hora_entrega ? ` (${e.hora_entrega})` : ""}`)
+      .join(" · ");
 
-document.getElementById("form-pedido").style.display = "none";
-const conf = document.getElementById("confirmacion-pago");
-conf.style.display = "block";
-conf.innerHTML = `
-  <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
-  <p><strong>Detalle:</strong> ${cantTotal}x ${platoTexto}</p>
-  <p><strong>Entregas:</strong> ${entregasResumen}</p>
-  <p><strong>Referencia (6 dígitos):</strong> ${ref}</p>
-  <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
-  <p><strong>Coordenadas bancarias (Pago Móvil):</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
-  <p>Estado: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span> — Se activa a <strong>EN_PROCESO</strong> al verificar el pago.</p>
-  <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
-`;
+    document.getElementById("form-pedido").style.display = "none";
+    const conf = document.getElementById("confirmacion-pago");
+    conf.style.display = "block";
+    conf.innerHTML = `
+      <h3 style="margin-top:0;">Pedido registrado: ${pedido.codigo}</h3>
+      <p><strong>Detalle:</strong> ${cantTotal}x ${platoTexto}</p>
+      <p><strong>Entregas:</strong> ${entregasResumen}</p>
+      <p><strong>Referencia (6 dígitos):</strong> ${ref}</p>
+      <p><strong>Monto a pagar:</strong> $${total.toFixed(2)}${fmtBs(total)}</p>
+      <p><strong>Coordenadas bancarias (Pago Móvil):</strong><br><pre style="white-space:pre-wrap;background:#fff;padding:10px;border-radius:8px;border:1px solid var(--line);">${config.datos_bancarios}</pre></p>
+      <p>Estado: <span class="badge PENDIENTE_PAGO">PENDIENTE_PAGO</span> — Se activa a <strong>EN_PROCESO</strong> al verificar el pago.</p>
+      <button class="btn sec" onclick="location.reload()">Hacer otro pedido</button>
+    `;
   } catch (e) {
     if (stockDescontado && platoIdDescontado) {
       try { await rpc("reintegrar_stock_plato", { p_plato_id: platoIdDescontado, p_cantidad: cantTotal }); } catch (_) {}
@@ -1247,7 +1247,16 @@ function abrirWa(tel, texto) {
   const url = full
     ? `https://wa.me/${full}?text=${encodeURIComponent(texto)}`
     : `https://wa.me/?text=${encodeURIComponent(texto)}`;
-  window.open(url, "_blank");
+  const win = window.open(url, "_blank");
+  if (!win) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
 }
 
 function limpiarFiltrosPedidos() {
@@ -1352,10 +1361,14 @@ async function cargarPedidos() {
 }
 
 async function checkBanco(id, tel, msg) {
-  await api(`pedidos?id=eq.${id}`, "PATCH", { estado: "EN_PROCESO" });
-  alerta("Pago verificado: EN_PROCESO");
-  abrirWa(tel, msg);
-  await cargarPedidos();
+  try {
+    await api(`pedidos?id=eq.${id}`, "PATCH", { estado: "EN_PROCESO" });
+    alerta("Pago verificado: EN_PROCESO");
+    abrirWa(tel, msg);
+    await cargarPedidos();
+  } catch (e) {
+    alerta("Error al verificar pago: " + e.message, "err");
+  }
 }
 
 async function confirmarEntrega(id, tel, msg) {
