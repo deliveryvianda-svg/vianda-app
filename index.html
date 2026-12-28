@@ -122,7 +122,7 @@
     </div>
 
     <div id="bloque-semana" style="margin-top:14px;">
-      <strong>Programación semanal activa (días sin servicio no se muestran)</strong>
+      <strong>Menú diario de la semana</strong>
       <div id="semana-cliente" class="semana-grid"></div>
     </div>
 
@@ -251,7 +251,10 @@
       </div>
 
       <div class="card no-print">
-        <h3>Urbanizaciones habilitadas de despacho</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;">Urbanizaciones habilitadas de despacho</h3>
+          <button type="button" class="btn sec" onclick="cargarZonasBaseEnSupabase()">Cargar 53 zonas base a Supabase</button>
+        </div>
         <div class="row" style="margin-bottom:10px;">
           <div><label>Urbanización</label><input id="zona-nombre" placeholder="Ej. Chuao" /></div>
           <div><label>Tarifa delivery ($)</label><input id="zona-precio" type="number" step="0.01" value="3" /></div>
@@ -322,64 +325,67 @@ const SUPABASE_URL = "https://voesdondvglzkwnnumyc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ZMvl_DBLrDyMk-hRj3A9vg_5ThDBRaE";
 const DIAS = { 1:"Lunes", 2:"Martes", 3:"Miércoles", 4:"Jueves", 5:"Viernes", 6:"Sábado", 7:"Domingo" };
 
-const ZONAS_FALLBACK = [
-  { id:"fb-pickup", nombre:"Pickup", precio_delivery:0, activa:true },
-  // Cercana ($3.00)
-  { id:"fb-1", nombre:"Chuao", precio_delivery:3, activa:true },
-  { id:"fb-2", nombre:"Chulavista", precio_delivery:3, activa:true },
-  { id:"fb-3", nombre:"El Peñón", precio_delivery:3, activa:true },
-  { id:"fb-4", nombre:"El Rosal", precio_delivery:3, activa:true },
-  { id:"fb-5", nombre:"La Alameda", precio_delivery:3, activa:true },
-  { id:"fb-6", nombre:"Las Mercedes", precio_delivery:3, activa:true },
-  { id:"fb-7", nombre:"Lomas de Las Mercedes", precio_delivery:3, activa:true },
-  { id:"fb-8", nombre:"Los Campitos", precio_delivery:3, activa:true },
-  { id:"fb-9", nombre:"Prados del Este", precio_delivery:3, activa:true },
-  { id:"fb-10", nombre:"San Román", precio_delivery:3, activa:true },
-  { id:"fb-11", nombre:"Santa Fe", precio_delivery:3, activa:true },
-  { id:"fb-12", nombre:"Santa Rosa de Lima", precio_delivery:3, activa:true },
-  { id:"fb-13", nombre:"Terrazas del Club Hípico", precio_delivery:3, activa:true },
-  { id:"fb-14", nombre:"Valle Arriba", precio_delivery:3, activa:true },
-  // Media ($4.00)
-  { id:"fb-15", nombre:"Altamira", precio_delivery:4, activa:true },
-  { id:"fb-16", nombre:"Alto Prado", precio_delivery:4, activa:true },
-  { id:"fb-17", nombre:"Bello Monte", precio_delivery:4, activa:true },
-  { id:"fb-18", nombre:"Caurimare", precio_delivery:4, activa:true },
-  { id:"fb-19", nombre:"Chacao", precio_delivery:4, activa:true },
-  { id:"fb-20", nombre:"Colinas de Bello Monte", precio_delivery:4, activa:true },
-  { id:"fb-21", nombre:"Cumbres de Curumo", precio_delivery:4, activa:true },
-  { id:"fb-22", nombre:"El Bosque", precio_delivery:4, activa:true },
-  { id:"fb-23", nombre:"El Cafetal", precio_delivery:4, activa:true },
-  { id:"fb-24", nombre:"La Castellana", precio_delivery:4, activa:true },
-  { id:"fb-25", nombre:"La Floresta", precio_delivery:4, activa:true },
-  { id:"fb-26", nombre:"Lomas de Alto Prado", precio_delivery:4, activa:true },
-  { id:"fb-27", nombre:"Los Palos Grandes", precio_delivery:4, activa:true },
-  { id:"fb-28", nombre:"San Luis", precio_delivery:4, activa:true },
-  { id:"fb-29", nombre:"Santa Ana", precio_delivery:4, activa:true },
-  { id:"fb-30", nombre:"Santa Marta", precio_delivery:4, activa:true },
-  { id:"fb-31", nombre:"Santa Paula", precio_delivery:4, activa:true },
-  { id:"fb-32", nombre:"Santa Sofía", precio_delivery:4, activa:true },
-  // Lejana ($5.00)
-  { id:"fb-33", nombre:"Campo Claro", precio_delivery:5, activa:true },
-  { id:"fb-34", nombre:"Cerro Verde", precio_delivery:5, activa:true },
-  { id:"fb-35", nombre:"Colinas de Santa Mónica", precio_delivery:5, activa:true },
-  { id:"fb-36", nombre:"Colinas del Tamanaco", precio_delivery:5, activa:true },
-  { id:"fb-37", nombre:"Escampadero", precio_delivery:5, activa:true },
-  { id:"fb-38", nombre:"La Bonita", precio_delivery:5, activa:true },
-  { id:"fb-39", nombre:"La Tahona", precio_delivery:5, activa:true },
-  { id:"fb-40", nombre:"La Trinidad", precio_delivery:5, activa:true },
-  { id:"fb-41", nombre:"Lomas de La Trinidad", precio_delivery:5, activa:true },
-  { id:"fb-42", nombre:"Lomas de Prados del Este", precio_delivery:5, activa:true },
-  { id:"fb-43", nombre:"Los Chorros", precio_delivery:5, activa:true },
-  { id:"fb-44", nombre:"Los Dos Caminos", precio_delivery:5, activa:true },
-  { id:"fb-45", nombre:"Los Naranjos", precio_delivery:5, activa:true },
-  { id:"fb-46", nombre:"Los Ruices", precio_delivery:5, activa:true },
-  { id:"fb-47", nombre:"Los Samanes", precio_delivery:5, activa:true },
-  { id:"fb-48", nombre:"Manzanares", precio_delivery:5, activa:true },
-  { id:"fb-49", nombre:"Santa Eduvigis", precio_delivery:5, activa:true },
-  { id:"fb-50", nombre:"Santa Mónica", precio_delivery:5, activa:true },
-  { id:"fb-51", nombre:"Sebucán", precio_delivery:5, activa:true },
-  { id:"fb-52", nombre:"Vizcaya", precio_delivery:5, activa:true }
+const ZONAS_INICIALES = [
+  // Pickup ($0.00)
+  { nombre:"Pickup", precio_delivery:0.00, activa:true },
+  // Cercana ($3.00) - 14 urbanizaciones
+  { nombre:"Chuao", precio_delivery:3.00, activa:true },
+  { nombre:"Chulavista", precio_delivery:3.00, activa:true },
+  { nombre:"El Peñón", precio_delivery:3.00, activa:true },
+  { nombre:"El Rosal", precio_delivery:3.00, activa:true },
+  { nombre:"La Alameda", precio_delivery:3.00, activa:true },
+  { nombre:"Las Mercedes", precio_delivery:3.00, activa:true },
+  { nombre:"Lomas de Las Mercedes", precio_delivery:3.00, activa:true },
+  { nombre:"Los Campitos", precio_delivery:3.00, activa:true },
+  { nombre:"Prados del Este", precio_delivery:3.00, activa:true },
+  { nombre:"San Román", precio_delivery:3.00, activa:true },
+  { nombre:"Santa Fe", precio_delivery:3.00, activa:true },
+  { nombre:"Santa Rosa de Lima", precio_delivery:3.00, activa:true },
+  { nombre:"Terrazas del Club Hípico", precio_delivery:3.00, activa:true },
+  { nombre:"Valle Arriba", precio_delivery:3.00, activa:true },
+  // Media ($4.00) - 18 urbanizaciones
+  { nombre:"Altamira", precio_delivery:4.00, activa:true },
+  { nombre:"Alto Prado", precio_delivery:4.00, activa:true },
+  { nombre:"Bello Monte", precio_delivery:4.00, activa:true },
+  { nombre:"Caurimare", precio_delivery:4.00, activa:true },
+  { nombre:"Chacao", precio_delivery:4.00, activa:true },
+  { nombre:"Colinas de Bello Monte", precio_delivery:4.00, activa:true },
+  { nombre:"Cumbres de Curumo", precio_delivery:4.00, activa:true },
+  { nombre:"El Bosque", precio_delivery:4.00, activa:true },
+  { nombre:"El Cafetal", precio_delivery:4.00, activa:true },
+  { nombre:"La Castellana", precio_delivery:4.00, activa:true },
+  { nombre:"La Floresta", precio_delivery:4.00, activa:true },
+  { nombre:"Lomas de Alto Prado", precio_delivery:4.00, activa:true },
+  { nombre:"Los Palos Grandes", precio_delivery:4.00, activa:true },
+  { nombre:"San Luis", precio_delivery:4.00, activa:true },
+  { nombre:"Santa Ana", precio_delivery:4.00, activa:true },
+  { nombre:"Santa Marta", precio_delivery:4.00, activa:true },
+  { nombre:"Santa Paula", precio_delivery:4.00, activa:true },
+  { nombre:"Santa Sofía", precio_delivery:4.00, activa:true },
+  // Lejana ($5.00) - 20 urbanizaciones
+  { nombre:"Campo Claro", precio_delivery:5.00, activa:true },
+  { nombre:"Cerro Verde", precio_delivery:5.00, activa:true },
+  { nombre:"Colinas de Santa Mónica", precio_delivery:5.00, activa:true },
+  { nombre:"Colinas del Tamanaco", precio_delivery:5.00, activa:true },
+  { nombre:"Escampadero", precio_delivery:5.00, activa:true },
+  { nombre:"La Bonita", precio_delivery:5.00, activa:true },
+  { nombre:"La Tahona", precio_delivery:5.00, activa:true },
+  { nombre:"La Trinidad", precio_delivery:5.00, activa:true },
+  { nombre:"Lomas de La Trinidad", precio_delivery:5.00, activa:true },
+  { nombre:"Lomas de Prados del Este", precio_delivery:5.00, activa:true },
+  { nombre:"Los Chorros", precio_delivery:5.00, activa:true },
+  { nombre:"Los Dos Caminos", precio_delivery:5.00, activa:true },
+  { nombre:"Los Naranjos", precio_delivery:5.00, activa:true },
+  { nombre:"Los Ruices", precio_delivery:5.00, activa:true },
+  { nombre:"Los Samanes", precio_delivery:5.00, activa:true },
+  { nombre:"Manzanares", precio_delivery:5.00, activa:true },
+  { nombre:"Santa Eduvigis", precio_delivery:5.00, activa:true },
+  { nombre:"Santa Mónica", precio_delivery:5.00, activa:true },
+  { nombre:"Sebucán", precio_delivery:5.00, activa:true },
+  { nombre:"Vizcaya", precio_delivery:5.00, activa:true }
 ];
+
+const ZONAS_FALLBACK = ZONAS_INICIALES.map((z, idx) => ({ id: `fb-${idx}`, ...z }));
 
 let config = null;
 let zonas = [];
@@ -786,6 +792,17 @@ function filaZonaHtml(z) {
   `;
 }
 
+async function cargarZonasBaseEnSupabase() {
+  if (!confirm("¿Insertar las 53 urbanizaciones base en Supabase? (Si ya existen, evita duplicarlas antes).")) return;
+  try {
+    await api("zonas", "POST", ZONAS_INICIALES);
+    alerta("53 urbanizaciones base cargadas en Supabase.");
+    await cargarAdmin();
+  } catch (e) {
+    alerta("No se pudieron cargar las zonas base: " + e.message, "err");
+  }
+}
+
 async function cargarAdmin() {
   if (!adminAutenticado) return;
   await init();
@@ -932,20 +949,20 @@ async function editarZona(id) {
   const nombre = document.getElementById(`zona-nom-${id}`).value.trim();
   const precio = Number(document.getElementById(`zona-pre-${id}`).value || 0);
   if (!nombre) return alerta("El nombre de la urbanización no puede estar vacío.", "err");
-  if (String(id).startsWith("fb-")) return alerta("Ejecuta primero el INSERT de zonas en Supabase para editarlas.", "err");
+  if (String(id).startsWith("fb-")) return alerta("Carga primero las 53 zonas en Supabase para editarlas.", "err");
   await api(`zonas?id=eq.${id}`, "PATCH", { nombre, precio_delivery: precio });
   alerta("Urbanización actualizada");
   await cargarAdmin();
 }
 
 async function toggleZona(id, activa) {
-  if (String(id).startsWith("fb-")) return alerta("Ejecuta primero el INSERT de zonas en Supabase para gestionarlas.", "err");
+  if (String(id).startsWith("fb-")) return alerta("Carga primero las 53 zonas en Supabase para gestionarlas.", "err");
   await api(`zonas?id=eq.${id}`, "PATCH", { activa });
   await cargarAdmin();
 }
 
 async function eliminarZona(id) {
-  if (String(id).startsWith("fb-")) return alerta("Estas zonas son de respaldo local; carga las zonas en Supabase.", "err");
+  if (String(id).startsWith("fb-")) return alerta("Estas zonas son de respaldo local; cárgalas en Supabase.", "err");
   if (!confirm("¿Eliminar esta urbanización de la base de datos?")) return;
   try {
     await api(`zonas?id=eq.${id}`, "DELETE");
